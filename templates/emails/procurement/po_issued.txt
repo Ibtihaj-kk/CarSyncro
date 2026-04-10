@@ -1,0 +1,8 @@
+Dear {{ vendor_name }},
+
+A new Purchase Order ({{ po_number }}) has been issued to your company.
+
+Please log in to the CarSyncro Vendor Portal to review the order details and acknowledge receipt.
+
+Best regards,
+CarSyncro Procurement Team

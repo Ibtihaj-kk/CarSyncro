@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+{% load static %}
+{% load vendor_currency %}
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Secure Checkout - CarSyncro</title>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon-cs.png' %}">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet"/>
+
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <link rel="stylesheet" href="{% static 'css/navbar.css' %}" />
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --primary-color: #000000;
+            --text-main: #111111;
+            --text-light: #666666;
+            --bg-grey: #f8f9fa;
+            --border-color: #e5e5e5;
+        }
+
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: #fcfcfc;
+            color: var(--text-main);
+        }
+
+        /* --- BUTTONS --- */
+        .btn-primary {
+            background-color: var(--primary-color) !important;
+            border-color: var(--primary-color) !important;
+            color: white !important;
+        }
+        .btn-primary:hover {
+            background-color: #333333 !important;
+        }
+
+        /* --- LAYOUT --- */
+        .checkout-container {
+            max-width: 1200px;
+            margin: 100px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 60px;
+        }
+
+        /* --- LEFT COLUMN (FORMS) --- */
+        .section-title {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .form-section {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.02);
+        }
+
+        /* Modern Inputs */
+        .form-label {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #555 !important; /* Ensure label is visible */
+            margin-bottom: 6px;
+        }
+        .form-control, .form-select {
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 12px 15px;
+            font-size: 14px;
+            color: #000 !important; /* Ensure input text is black */
+            background: #fcfcfc;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: black;
+            box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
+            background: white;
+        }
+
+        /* Payment Methods */
+        .payment-options {
+            display: grid;
+            gap: 15px;
+        }
+        .payment-card {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            opacity: 0.6; /* Default dim for disabled */
+        }
+        .payment-card.active {
+            border-color: black;
+            background: #f9f9f9;
+            box-shadow: 0 0 0 1px black;
+            opacity: 1;
+        }
+        .payment-card.disabled {
+            cursor: not-allowed;
+            background: #f0f0f0;
+        }
+        
+        .radio-custom {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #ccc;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .payment-card.active .radio-custom::after {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: black;
+            border-radius: 50%;
+        }
+        .card-icons { margin-left: auto; display: flex; gap: 8px; opacity: 0.6; }
+        
+        /* --- RIGHT COLUMN (SUMMARY) --- */
+        .order-summary-wrapper {
+            position: sticky;
+            top: 100px;
+        }
+        .order-summary {
+            background: white;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.05);
+        }
+
+        .summary-item {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .item-img {
+            width: 70px;
+            height: 70px;
+            border-radius: 6px;
+            background: #f4f4f4;
+            object-fit: cover;
+            border: 1px solid #eee;
+        }
+        .item-details h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin: 0 0 4px 0;
+            line-height: 1.4;
+        }
+        .item-meta {
+            font-size: 12px;
+            color: #888;
+        }
+        .item-price {
+            margin-left: auto;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        /* Totals */
+        .price-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: #555;
+        }
+        .price-row.total {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #000;
+            font-size: 20px;
+            font-weight: 900;
+            color: black;
+        }
+
+        /* Place Order Button */
+        .btn-place-order {
+            width: 100%;
+            background: black;
+            color: white;
+            padding: 18px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 16px;
+            margin-top: 25px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .btn-place-order:hover {
+            background: #333;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        /* Promo Input */
+        .promo-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn-apply {
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            color: black;
+            font-weight: 700;
+            padding: 0 20px;
+            border-radius: 6px;
+        }
+        .btn-apply:hover { background: #e0e0e0; }
+
+        @media (max-width: 992px) {
+            .checkout-container { grid-template-columns: 1fr; gap: 30px; }
+            .order-summary-wrapper { position: static; }
+            .order-summary { order: -1; } 
+        }
+    </style>
+  </head>
+  <body>
+
+    <button class="mobile-menu-toggle" id="mobileMenuToggle"><span></span><span></span><span></span></button>
+    <div class="navbar-top-header">
+      <div class="navbar-logo">
+        <a href="{% url 'home' %}">
+          <img src="{% static 'images/car-syncro.png' %}" alt="CarSyncro Logo"/>
+        </a>
+      </div>
+      <!-- Currency Dropdown - Moved left after logo -->
+      <div class="navbar-currency-selector" style="display: flex; align-items: center; margin-left: 30px; margin-right: auto;">
+        <span class="deliver-to-label" style="font-size: 12px; color: #666; margin-right: 8px;">Deliver To</span>
+        <form method="get" action="{% url 'parts:set_country_currency' %}" style="display:flex; align-items:center; gap:6px;">
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <select name="currency" onchange="this.form.submit()" style="border:1px solid #ddd; border-radius:6px; padding:4px 8px 4px 30px; font-size:12px; background:#fff; background-position: 8px center; background-repeat: no-repeat; background-size: 16px;">
+            <option value="" data-flag="">Currency</option>
+            {% for currency in available_currencies %}
+            <option value="{{ currency.code }}" 
+                    {% if current_currency and current_currency.code == currency.code %}selected{% endif %}
+                    data-flag="/static/flags/{{ currency.code|lower }}.svg">
+              {{ currency.code }} - {{ currency.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      
+      <div class="navbar-right-info">
+        <span class="navbar-phone-info">
+          <i class="fa-solid fa-phone"></i>
+          <span class="navbar-phone-number">+92-333-3610109</span>
+        </span>
+        <span class="navbar-divider">|</span>
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'parts:cart_view' %}" class="navbar-cart position-relative">
+        {% else %}
+        <a href="{% url 'users:register_page' %}?next={% url 'parts:cart_view' %}&msg=Please login to view your cart" class="navbar-cart position-relative">
+        {% endif %}
+            <ion-icon name="cart"></ion-icon>
+            <span id="cart-badge" class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle" style="font-size: 0.6rem; padding: 0.3em 0.6em;">
+               {{ cart_count|default:0 }}
+            </span>
+        </a>
+        
+        <!-- Toast Container for HTMX messages -->
+        <div id="messages-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1050"></div>
+
+        <div class="navbar-user-profile-dropdown">
+          <div class="navbar-profile-trigger">
+            <div class="navbar-profile-icon">
+              <i class="fa-solid fa-user"></i>
+            </div>
+            <i class="fa-solid fa-chevron-down navbar-dropdown-arrow"></i>
+          </div>
+          <div class="navbar-dropdown-menu">
+              {% if user.is_authenticated %}
+                {% if user.is_admin or user.is_staff_member %}
+                  <a href="{% url 'admin_panel:dashboard' %}" class="navbar-dropdown-link">Admin Dashboard</a>
+                  <span class="navbar-dropdown-divider">|</span>
+                  <a href="{% url 'admin_panel:settings' %}" class="navbar-dropdown-link">Settings</a>
+                {% elif user.vendor_profiles.exists or user.is_seller or user_has_vendor_access %}
+                  <a href="{% url 'business_partners:vendor_dashboard' %}" class="navbar-dropdown-link">Vendor Dashboard</a>
+                  <span class="navbar-dropdown-divider">|</span>
+                  <a href="{% url 'business_partners:vendor_profile' %}" class="navbar-dropdown-link">My Profile</a>
+                {% else %}
+                  <a href="{% url 'users:user-dashboard' %}" class="navbar-dropdown-link">User Dashboard</a>
+                  <span class="navbar-dropdown-divider">|</span>
+                  <a href="{% url 'users:user-profile' %}" class="navbar-dropdown-link">My Profile</a>
+                {% endif %}
+                <span class="navbar-dropdown-divider">|</span>
+                <a href="{% url 'users:logout' %}" class="navbar-dropdown-link">Logout</a>
+              {% else %}
+                <a href="{% url 'login' %}" class="navbar-dropdown-link">Login</a>
+                <span class="navbar-dropdown-divider">|</span>
+                <a href="#" class="navbar-dropdown-link" onclick="openSignupModal(); return false;">Signup</a>
+              {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-menu-overlay" id="mobileMenuOverlay">
+      <div class="mobile-menu-content">
+        <div class="mobile-menu-header">
+          <div class="mobile-logo">
+            <a href="{% url 'home' %}">
+                <img src="{% static 'images/car-syncro.png' %}" alt="CarSyncro Logo"/>
+            </a>
+          </div>
+          <button class="mobile-menu-close" id="mobileMenuClose"></button>
+        </div>
+        <div class="mobile-menu-items">
+            </div>
+      </div>
+    </div>
+
+    <div class="checkout-container">
+        
+        <form method="post" action="{% url 'parts:checkout' %}" class="checkout-forms" id="checkout-form">
+            {% csrf_token %}
+            
+            <div class="accordion" id="checkoutAccordion">
+                
+                <!-- Contact Info -->
+                <div class="accordion-item mb-3 border rounded overflow-hidden">
+                    <h2 class="accordion-header" id="headingContact">
+                        <button class="accordion-button fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseContact" aria-expanded="true" aria-controls="collapseContact">
+                            Contact Information
+                        </button>
+                    </h2>
+                    <div id="collapseContact" class="accordion-collapse collapse show" aria-labelledby="headingContact" data-bs-parent="#checkoutAccordion">
+                        <div class="accordion-body bg-white">
+                            <label class="form-label">Email Address</label>
+                            <input type="email" name="email" class="form-control" value="{{ user_data.email|default:'' }}" required>
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="newsCheck" checked>
+                                <label class="form-check-label" for="newsCheck" style="font-size:13px; color:#555;">
+                                    Email me with news and offers
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Shipping Address -->
+                <div class="accordion-item mb-3 border rounded overflow-hidden">
+                    <h2 class="accordion-header" id="headingShipping">
+                        <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseShipping" aria-expanded="false" aria-controls="collapseShipping">
+                            Shipping Address
+                        </button>
+                    </h2>
+                    <div id="collapseShipping" class="accordion-collapse collapse" aria-labelledby="headingShipping" data-bs-parent="#checkoutAccordion">
+                        <div class="accordion-body bg-white">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">First Name</label>
+                                    <input type="text" name="first_name" id="id_first_name" class="form-control" value="{{ user_data.first_name|default:'' }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Last Name</label>
+                                    <input type="text" name="last_name" id="id_last_name" class="form-control" value="{{ user_data.last_name|default:'' }}" required>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Address</label>
+                                    <input type="text" name="address" id="id_address" class="form-control" placeholder="Building, Street, etc." value="{{ user_data.address|default:'' }}" required>
+                                </div>
+                                
+                                <div class="col-md-5">
+                                    <label class="form-label">Country</label>
+                                    <select name="country" id="country-select" class="form-select" required>
+                                        <option value="">Select Country</option>
+                                        {% for country in countries %}
+                                        <option value="{{ country.code }}" {% if user_data.country_code == country.code or country_code == country.code %}selected{% endif %}>{{ country.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">City</label>
+                                    <select name="city" id="city-select" class="form-select" required>
+                                        <option value="">Select City</option>
+                                        {% for city in cities %}
+                                        <option value="{{ city.id }}" {% if user_data.city_id == city.id %}selected{% endif %}>{{ city.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Area (Optional)</label>
+                                    <select name="area" id="area-select" class="form-select" {% if not user_data.city_id %}disabled{% endif %}>
+                                        <option value="">Select Area</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Postal Code (Optional)</label>
+                                    <input type="text" name="postal_code" id="id_postal_code" class="form-control" value="{{ user_data.postal_code|default:'' }}" placeholder="12345">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Phone Number</label>
+                                    <input type="text" name="phone" id="id_phone" class="form-control" value="{{ user_data.phone|default:'' }}" placeholder="+966..." required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Payment Method -->
+                <div class="accordion-item mb-3 border rounded overflow-hidden">
+                    <h2 class="accordion-header" id="headingPayment">
+                        <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapsePayment" aria-expanded="false" aria-controls="collapsePayment">
+                            Payment Method <i class="fas fa-credit-card ms-2" style="color:#aaa;"></i>
+                        </button>
+                    </h2>
+                    <div id="collapsePayment" class="accordion-collapse collapse" aria-labelledby="headingPayment" data-bs-parent="#checkoutAccordion">
+                        <div class="accordion-body bg-white">
+                            <input type="hidden" name="payment_method" value="cod">
+                            <div class="payment-options">
+                                
+                                <div class="payment-card disabled" title="Coming Soon">
+                                    <div class="radio-custom"></div>
+                                    <div style="flex:1;">
+                                        <div style="font-weight:700; font-size:14px;">Credit / Debit Card</div>
+                                        <div style="font-size:12px; color:#888;">Coming Soon</div>
+                                    </div>
+                                    <div class="card-icons">
+                                        <i class="fab fa-cc-visa fa-lg"></i>
+                                        <i class="fab fa-cc-mastercard fa-lg"></i>
+                                        <i class="fab fa-cc-amex fa-lg"></i>
+                                    </div>
+                                </div>
+
+                                <div class="payment-card disabled" title="Coming Soon">
+                                    <div class="radio-custom"></div>
+                                    <div style="flex:1; font-weight:700; font-size:14px;">PayPal</div>
+                                    <div style="font-size:12px; color:#888; margin-left: 10px;">Coming Soon</div>
+                                    <i class="fab fa-paypal fa-lg text-muted" style="margin-left: auto;"></i>
+                                </div>
+
+                                <div class="payment-card active">
+                                    <div class="radio-custom"></div>
+                                    <div style="flex:1;">
+                                        <div style="font-weight:700; font-size:14px;">Cash on Delivery</div>
+                                        <div style="font-size:12px; color:#888;">Pay when you receive</div>
+                                    </div>
+                                    <i class="fas fa-money-bill-wave fa-lg text-muted"></i>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </form>
+
+        <!-- Order Summary -->
+        <div class="order-summary-wrapper">
+            <div class="order-summary">
+                <h3 class="section-title" style="margin-bottom:25px;">Order Summary</h3>
+                
+                {% for item in cart_items %}
+                <div class="summary-item">
+                    {% if item.part.image %}
+                    <img src="{{ item.part.image.url }}" class="item-img" alt="{{ item.part.name }}" onerror="this.onerror=null;this.src='https://via.placeholder.com/70';">
+                    {% else %}
+                    <img src="https://via.placeholder.com/70" class="item-img" alt="{{ item.part.name }}">
+                    {% endif %}
+                    <div class="item-details">
+                        <h4>{{ item.part.name }}</h4>
+                        <div class="item-meta">Qty: {{ item.quantity }}</div>
+                    </div>
+                    <div class="item-price">{% vendor_currency item.item_total %}</div>
+                </div>
+                {% endfor %}
+
+                <div class="promo-group">
+                    <input type="text" class="form-control" placeholder="Gift card or discount code">
+                    <button class="btn btn-apply">Apply</button>
+                </div>
+                <hr style="margin: 25px 0; border-color:#eee;">
+
+                <div class="price-row">
+                    <span>Subtotal</span>
+                    <span style="font-weight:700; color:black;">{% vendor_currency items_total %}</span>
+                </div>
+                <div class="price-row">
+                    <span>Shipping</span>
+                    <span style="font-size:12px;">{% vendor_currency shipping_cost %}</span>
+                </div>
+                <div class="price-row">
+                    <span>Tax (VAT)</span>
+                    <span>{% vendor_currency tax_amount %}</span>
+                </div>
+
+                <div class="price-row total">
+                    <span>Total</span>
+                    <span>{% vendor_currency grand_total %}</span>
+                </div>
+
+                <button type="submit" form="checkout-form" class="btn-place-order">Place Order</button>
+                
+                <div style="text-align:center; margin-top:15px; font-size:12px; color:#999;">
+                    <i class="fas fa-shield-alt"></i> SSL Encrypted Payment
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <footer class="footer">
+      <div class="social-section">
+        <div class="social-container">
+          <div class="social-icons">
+            <a href="#" class="social-icon facebook"><svg viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg> FACEBOOK</a>
+            </div>
+        </div>
+      </div>
+
+      <div class="footer-content">
+        <div class="footer-grid">
+          <div class="footer-column company-info">
+            <p>We deliver all the tools you need to create a powerful auto parts e-commerce store built for showcasing, selling, and managing automotive components.</p>
+            <ul class="contact-info">
+              <li>220E Front St, Burlington NC 27215</li>
+              <li>+92-333-3610109</li>
+              <li>support@carsyncro.com</li>
+            </ul>
+          </div>
+
+          <div class="footer-column useful-links">
+            <h3>USEFUL LINKS</h3>
+            <ul>
+                <li><a href="#">Engine Oil & Filters</a></li>
+                <li><a href="#">Brake Pads & Rotors</a></li>
+                </ul>
+          </div>
+          
+          <div class="footer-column newsletter">
+            <h3>SUBSCRIBE OUR NEWSLETTER</h3>
+            <p>Keep up on our always evolving products. Enter your e-mail.</p>
+            <form class="newsletter-form">
+              <input type="email" placeholder="Enter Your Email" class="newsletter-input" required />
+              <button type="submit" class="newsletter-btn">SUBSCRIBE</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div class="footer-bottom-content">
+          <div class="copyright">© Powered by Corporate Dock LLC-2025 All rights Reserved</div>
+          <div class="footer-links">
+            <a href="#">Privacy Policy</a>
+            <a href="#">Terms of Service</a>
+            <a href="#">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'home/js/navbar.js' %}"></script>
+    <script>
+        // Initialize areas if city is pre-selected
+        window.addEventListener('DOMContentLoaded', (event) => {
+            const citySelect = document.getElementById('city-select');
+            if (citySelect.value) {
+                citySelect.dispatchEvent(new Event('change'));
+            }
+        });
+
+        // City/Area Dynamic Loading
+        document.getElementById('country-select').addEventListener('change', function() {
+            const countryCode = this.value;
+            const citySelect = document.getElementById('city-select');
+            const areaSelect = document.getElementById('area-select');
+            
+            // Clear cities and areas
+            citySelect.innerHTML = '<option value="">Select City</option>';
+            areaSelect.innerHTML = '<option value="">Select Area</option>';
+            areaSelect.disabled = true;
+            
+            if (countryCode) {
+                fetch(`{% url 'parts:get_cities_by_country' %}?country_code=${countryCode}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.cities.length > 0) {
+                            data.cities.forEach(city => {
+                                const option = document.createElement('option');
+                                option.value = city.id;
+                                option.textContent = city.name;
+                                citySelect.appendChild(option);
+                            });
+                            citySelect.disabled = false;
+                        } else {
+                            citySelect.disabled = true;
+                        }
+                    });
+            } else {
+                citySelect.disabled = true;
+            }
+        });
+
+        document.getElementById('city-select').addEventListener('change', function() {
+            const cityId = this.value;
+            const areaSelect = document.getElementById('area-select');
+            
+            if (cityId) {
+                fetch(`{% url 'parts:get_city_areas' %}?city_id=${cityId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        areaSelect.innerHTML = '<option value="">Select Area</option>';
+                        if (data.success && data.areas.length > 0) {
+                            data.areas.forEach(area => {
+                                const option = document.createElement('option');
+                                option.value = area.id;
+                                option.textContent = area.name;
+                                areaSelect.appendChild(option);
+                            });
+                            areaSelect.disabled = false;
+                        } else {
+                            areaSelect.disabled = true;
+                        }
+                    });
+            } else {
+                areaSelect.innerHTML = '<option value="">Select Area</option>';
+                areaSelect.disabled = true;
+            }
+        });
+    </script>
+
+  </body>
+</html>

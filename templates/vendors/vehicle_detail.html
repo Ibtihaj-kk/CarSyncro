@@ -1,0 +1,197 @@
+{% extends 'vendors/base.html' %}
+{% load static humanize %}
+{% load vendor_currency %}
+
+{% block title %}Vehicle Details | CarSyncro{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex flex-col sm:flex-row justify-between sm:items-end gap-4">
+    <div>
+        <a href="{% url 'business_partners:vendor_vehicles_list' %}"
+            class="inline-flex items-center text-sm font-medium text-gray-600 hover:text-black">
+            <i class="fas fa-arrow-left mr-2 text-gray-400"></i>
+            Back to Vehicle Inventory
+        </a>
+        <h1 class="mt-3 text-2xl font-bold text-gray-900">{{ vehicle.catalog_data.year|default:"" }} {{ vehicle.brand.name|default:"" }} {{ vehicle.model.name|default:"" }}</h1>
+        <p class="text-gray-500 text-sm mt-1">{{ vehicle.name }} • VIN: {{ vehicle.vin_number|default:"-" }} • Stock #: {{ vehicle.sku|default:"-" }}</p>
+    </div>
+    <div class="flex gap-3">
+        <a href="{% url 'business_partners:vendor_vehicle_edit' vehicle.id %}"
+            class="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 shadow-sm transition inline-flex items-center">
+            <i class="fas fa-edit mr-2"></i>
+            Edit
+        </a>
+        <form method="post" action="{% url 'business_partners:vendor_vehicle_delete' vehicle.id %}">
+            {% csrf_token %}
+            <button type="submit"
+                class="px-6 py-2.5 bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 shadow-md transition inline-flex items-center">
+                <i class="fas fa-trash mr-2"></i>
+                Delete
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left Column: Main Info & Gallery -->
+    <div class="lg:col-span-2 space-y-6">
+        
+        <!-- Image Gallery -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="aspect-w-16 aspect-h-9 bg-gray-100 relative group">
+                {% if vehicle.image %}
+                <img src="{{ vehicle.image.url }}" class="w-full h-96 object-cover">
+                {% else %}
+                <div class="w-full h-96 flex items-center justify-center text-gray-400">
+                    <i class="fas fa-car text-6xl"></i>
+                </div>
+                {% endif %}
+                
+                <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition-all flex items-center justify-center">
+                    <button onclick="openImageModal()" class="opacity-0 group-hover:opacity-100 bg-white text-black px-4 py-2 rounded-lg font-bold shadow-lg transform translate-y-2 group-hover:translate-y-0 transition-all">
+                        <i class="fas fa-expand mr-2"></i> View Photos
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-4 text-xs text-gray-500">Additional gallery support can be configured from media upload workflow.</div>
+        </div>
+
+        <!-- Description -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Description</h2>
+            <div class="prose prose-sm max-w-none text-gray-600">
+                {{ vehicle.material_description|linebreaks|default:"No description provided." }}
+            </div>
+        </div>
+
+        <!-- Specifications -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Technical Specifications</h2>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-6">
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Engine</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.engine_size|default:"-" }} {{ vehicle.catalog_data.engine_type|default:""|title }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Transmission</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.transmission|default:"-"|title }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Drivetrain</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.drivetrain|default:"-"|upper }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Power</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.horsepower|default:"-" }} hp / {{ vehicle.catalog_data.torque|default:"-" }} Nm</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Fuel Type</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.fuel_type|default:"-"|title }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Color</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.exterior_colors|default:"-"|title }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Features -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Features & Equipment</h2>
+            <div class="flex flex-wrap gap-2">
+                {% if vehicle.catalog_data.features %}
+                    {% for feature in vehicle.catalog_data.features %}
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                        <i class="fas fa-check mr-2 text-green-500"></i> {{ feature }}
+                    </span>
+                    {% endfor %}
+                {% else %}
+                <p class="text-sm text-gray-500 italic">No features listed.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Status & Commercial -->
+    <div class="space-y-6">
+        
+        <!-- Status Card -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-gray-800">Status</h2>
+                {% if vehicle.status == 'published' %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Published</span>
+                {% elif vehicle.status == 'draft' %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Stock</span>
+                {% elif vehicle.status == 'sold' %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Sold</span>
+                {% else %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">{{ vehicle.status|title }}</span>
+                {% endif %}
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Listing Price</p>
+                    <p class="mt-1 text-2xl font-bold text-gray-900">{% vendor_currency_value vehicle.price|default:vehicle.standard_price vehicle.original_currency True %}</p>
+                </div>
+                
+                <div class="pt-4 border-t border-gray-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm text-gray-600">Views</span>
+                        <span class="text-sm font-medium text-gray-900">42</span>
+                    </div>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm text-gray-600">Inquiries</span>
+                        <span class="text-sm font-medium text-gray-900">8</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-600">Days on Market</span>
+                        <span class="text-sm font-medium text-gray-900">12</span>
+                    </div>
+                </div>
+                
+                <div class="pt-4">
+                    {% if vehicle.status != 'published' %}
+                    <button class="w-full bg-black text-white px-4 py-2 rounded-lg font-bold hover:bg-gray-800 transition mb-2">
+                        Publish Listing
+                    </button>
+                    {% else %}
+                    <button class="w-full bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg font-bold hover:bg-gray-50 transition mb-2">
+                        Unpublish
+                    </button>
+                    {% endif %}
+                    <button class="w-full bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg font-bold hover:bg-gray-50 transition">
+                        Mark as Sold
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Commercial Details -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Commercial Info</h2>
+            <div class="space-y-4">
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Mileage</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.current_mileage|intcomma }} km</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Condition</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.vehicle_condition|default:"Used"|title }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Market Spec</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.catalog_data.market_spec|upper|default:"-" }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Created At</p>
+                    <p class="mt-1 text-sm font-medium text-gray-900">{{ vehicle.created_at|date:"M d, Y" }}</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

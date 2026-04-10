@@ -1,0 +1,280 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+
+{% block title %}Update Inventory - {{ part.material_description }}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="mb-8">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900">Update Inventory</h1>
+                <p class="text-gray-600 mt-1">Adjust stock levels for {{ part.material_description }}</p>
+            </div>
+            <a href="{% url 'business_partners:vendor_inventory_detail' part.id %}"
+                class="px-4 py-2 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition">
+                <i class="fas fa-arrow-left mr-2"></i>Back to Details
+            </a>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Product Information Card -->
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mb-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Product Information</h3>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wide">Part Number</label>
+                        <p class="text-gray-900 font-medium">{{ part.parts_number|default:"N/A" }}</p>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wide">Description</label>
+                        <p class="text-gray-900">{{ part.material_description|default:"N/A" }}</p>
+                    </div>
+
+                    {% if part.manufacturer_part_number %}
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wide">Manufacturer Part
+                            #</label>
+                        <p class="text-gray-900">{{ part.manufacturer_part_number }}</p>
+                    </div>
+                    {% endif %}
+
+                    {% if part.brand %}
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wide">Make</label>
+                        <p class="text-gray-900">{{ part.brand.name }}</p>
+                    </div>
+                    {% endif %}
+
+                    {% if part.category %}
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wide">Category</label>
+                        <p class="text-gray-900">{{ part.category.name }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Current Stock Status -->
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Current Stock Status</h3>
+
+                <div class="space-y-4">
+                    <div class="text-center p-4 bg-gray-50 rounded-lg">
+                        <div class="text-3xl font-extrabold text-gray-900">{{ inventory.stock }}</div>
+                        <div class="text-xs font-bold text-gray-500 uppercase mt-1">Current Stock</div>
+                    </div>
+
+                    {% if inventory.reorder_level %}
+                    <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                        <span class="text-sm font-medium text-gray-600">Reorder Level</span>
+                        <span class="text-sm font-bold text-gray-900">{{ inventory.reorder_level }}</span>
+                    </div>
+                    {% endif %}
+
+                    {% if inventory.max_stock_level %}
+                    <div class="flex justify-between items-center py-2">
+                        <span class="text-sm font-medium text-gray-600">Max Stock Level</span>
+                        <span class="text-sm font-bold text-gray-900">{{ inventory.max_stock_level }}</span>
+                    </div>
+                    {% endif %}
+
+                    {% if inventory.last_restock_date %}
+                    <div class="pt-2 border-t border-gray-100">
+                        <span class="text-xs font-bold text-gray-500 uppercase">Last Restock</span>
+                        <p class="text-sm text-gray-900">{{ inventory.last_restock_date|date:"M d, Y" }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Update Form -->
+        <div class="lg:col-span-2">
+            <form method="post" class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+                {% csrf_token %}
+
+                <div class="mb-6">
+                    <h3 class="text-lg font-bold text-gray-900 mb-4">Update Inventory Levels</h3>
+
+                    <!-- Stock Level -->
+                    <div class="mb-6">
+                        <label for="{{ form.stock.id_for_label }}" class="block text-sm font-bold text-gray-700 mb-2">
+                            Current Stock Level *
+                        </label>
+                        {{ form.stock }}
+                        {% if form.stock.errors %}
+                        <div class="text-red-600 text-sm mt-1">
+                            {% for error in form.stock.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <p class="text-xs text-gray-500 mt-1">Enter the current physical stock count</p>
+                    </div>
+
+                    <!-- Reorder Level -->
+                    <div class="mb-6">
+                        <label for="{{ form.reorder_level.id_for_label }}"
+                            class="block text-sm font-bold text-gray-700 mb-2">
+                            Reorder Level
+                        </label>
+                        {{ form.reorder_level }}
+                        {% if form.reorder_level.errors %}
+                        <div class="text-red-600 text-sm mt-1">
+                            {% for error in form.reorder_level.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <p class="text-xs text-gray-500 mt-1">Minimum stock level before reordering (leave empty if not
+                            applicable)</p>
+                    </div>
+
+                    <!-- Max Stock Level -->
+                    <div class="mb-6">
+                        <label for="{{ form.max_stock_level.id_for_label }}"
+                            class="block text-sm font-bold text-gray-700 mb-2">
+                            Maximum Stock Level
+                        </label>
+                        {{ form.max_stock_level }}
+                        {% if form.max_stock_level.errors %}
+                        <div class="text-red-600 text-sm mt-1">
+                            {% for error in form.max_stock_level.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <p class="text-xs text-gray-500 mt-1">Maximum stock capacity (leave empty if not applicable)</p>
+                    </div>
+
+                    <!-- Supplier Info -->
+                    <div class="mb-6">
+                        <label for="{{ form.supplier_info.id_for_label }}"
+                            class="block text-sm font-bold text-gray-700 mb-2">
+                            Supplier Information
+                        </label>
+                        {{ form.supplier_info }}
+                        {% if form.supplier_info.errors %}
+                        <div class="text-red-600 text-sm mt-1">
+                            {% for error in form.supplier_info.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <p class="text-xs text-gray-500 mt-1">Additional supplier details, lead times, or notes</p>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="flex items-center justify-between pt-6 border-t border-gray-200">
+                    <a href="{% url 'business_partners:vendor_inventory_detail' part.id %}"
+                        class="px-6 py-2.5 bg-gray-100 text-gray-700 font-bold rounded-lg hover:bg-gray-200 transition">
+                        Cancel
+                    </a>
+
+                    <div class="flex gap-3">
+                        {% if not created %}
+                        <button type="submit" name="save_and_continue"
+                            class="px-6 py-2.5 bg-gray-600 text-white font-bold rounded-lg hover:bg-gray-700 transition">
+                            Save & Continue
+                        </button>
+                        {% endif %}
+
+                        <button type="submit"
+                            class="px-6 py-2.5 bg-black text-white font-bold rounded-lg hover:bg-gray-800 transition">
+                            Save Changes
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Recent Transactions -->
+            {% if not created %}
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mt-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Recent Stock Adjustments</h3>
+
+                {% with recent_transactions=inventory.inventorytransaction_set.all|slice:":5" %}
+                {% if recent_transactions %}
+                <div class="space-y-3">
+                    {% for transaction in recent_transactions %}
+                    <div class="flex items-center justify-between py-3 border-b border-gray-100 last:border-b-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center
+                                                    {% if transaction.transaction_type == 'restock' %}bg-green-100 text-green-600
+                                                    {% elif transaction.transaction_type == 'sale' %}bg-red-100 text-red-600
+                                                    {% else %}bg-blue-100 text-blue-600{% endif %}">
+                                {% if transaction.transaction_type == 'restock' %}
+                                <i class="fas fa-arrow-up text-xs"></i>
+                                {% elif transaction.transaction_type == 'sale' %}
+                                <i class="fas fa-arrow-down text-xs"></i>
+                                {% else %}
+                                <i class="fas fa-edit text-xs"></i>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-gray-900">
+                                    {{ transaction.get_transaction_type_display }}
+                                </p>
+                                <p class="text-xs text-gray-500">
+                                    {{ transaction.timestamp|date:"M d, Y g:i A" }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p
+                                class="text-sm font-bold {% if transaction.quantity_change > 0 %}text-green-600{% else %}text-red-600{% endif %}">
+                                {% if transaction.quantity_change > 0 %}+{% endif %}{{ transaction.quantity_change }}
+                            </p>
+                            <p class="text-xs text-gray-500">
+                                {{ transaction.previous_quantity }} → {{ transaction.new_quantity }}
+                            </p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <a href="{% url 'business_partners:vendor_inventory_detail' part.id %}"
+                        class="text-sm font-medium text-black hover:text-gray-700">
+                        View All Transactions <i class="fas fa-arrow-right ml-1"></i>
+                    </a>
+                </div>
+                {% else %}
+                <div class="text-center py-8">
+                    <i class="fas fa-history text-gray-300 text-3xl mb-3"></i>
+                    <p class="text-gray-500 text-sm">No recent stock adjustments found</p>
+                </div>
+                {% endif %}
+                {% endwith %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Auto-update part quantity when stock changes
+    document.addEventListener('DOMContentLoaded', function () {
+        const stockInput = document.querySelector('input[name="stock"]');
+        const originalStock = parseInt(stockInput.value) || 0;
+
+        stockInput.addEventListener('change', function () {
+            const newStock = parseInt(this.value) || 0;
+            const difference = newStock - originalStock;
+
+            if (difference !== 0) {
+                console.log(`Stock change detected: ${difference > 0 ? '+' : ''}${difference}`);
+                // You could add visual feedback here if needed
+            }
+        });
+    });
+</script>
+{% endblock %}

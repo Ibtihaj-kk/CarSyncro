@@ -1,0 +1,168 @@
+{% extends 'vendors/base.html' %}
+{% load math_filters %}
+
+{% block title %}Invoice {{ invoice.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-black tracking-tight">Invoice {{ invoice.invoice_number }}</h1>
+            <p class="text-sm text-gray-500 mt-1">Vendor: {{ invoice.po.vendor.name }} | PO: {{ invoice.po.po_number }}</p>
+        </div>
+        <div class="flex gap-3">
+            {% if invoice.status == 'received' or invoice.status == 'under_review' or invoice.status == 'matched' %}
+            <form action="{% url 'procurement:buyer_invoice_action' invoice.pk %}" method="post">
+                {% csrf_token %}
+                <button type="submit" name="action" value="reject" class="px-4 py-2 bg-red-100 text-red-700 rounded-lg text-sm font-bold hover:bg-red-200 transition-colors shadow-sm">
+                    <i class="fas fa-times mr-2"></i> Reject
+                </button>
+            </form>
+            <form action="{% url 'procurement:buyer_invoice_action' invoice.pk %}" method="post">
+                {% csrf_token %}
+                <button type="submit" name="action" value="approve" class="px-4 py-2 bg-green-500 text-white rounded-lg text-sm font-bold hover:bg-green-600 transition-colors shadow-sm">
+                    <i class="fas fa-check mr-2"></i> Approve & Pay
+                </button>
+            </form>
+            {% else %}
+            <span class="px-4 py-2 rounded-lg text-sm font-bold shadow-sm bg-gray-100 text-gray-700">
+                Status: {{ invoice.get_status_display }}
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Invoice Details -->
+        <div class="md:col-span-2 space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Invoice Information</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-sm text-gray-500">Invoice Date</p>
+                        <p class="text-base font-medium text-gray-900">{{ invoice.invoice_date }}</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Due Date</p>
+                        <p class="text-base font-medium text-gray-900">{{ invoice.due_date }}</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Total Amount</p>
+                        <p class="text-xl font-bold text-gray-900">{{ invoice.currency }} {{ invoice.total_amount }}</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Attachment</p>
+                        {% if invoice.invoice_file %}
+                            <a href="{{ invoice.invoice_file.url }}" class="text-blue-600 hover:underline text-sm font-medium">Download File</a>
+                        {% else %}
+                            <span class="text-gray-400 text-sm">No file attached</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">PO Items</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
+                                <th class="px-4 py-2">Part</th>
+                                <th class="px-4 py-2 text-right">Qty</th>
+                                <th class="px-4 py-2 text-right">Received</th>
+                                <th class="px-4 py-2 text-right">Unit Price</th>
+                                <th class="px-4 py-2 text-right">Tax</th>
+                                <th class="px-4 py-2 text-right">Discount</th>
+                                <th class="px-4 py-2 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            {% for item in invoice.po.items.all %}
+                            <tr>
+                                <td class="px-4 py-3">
+                                    <span class="font-medium text-gray-900">{{ item.part_description }}</span>
+                                    {% if item.part %}
+                                        <div class="text-xs text-gray-500">{{ item.part.parts_number }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-right font-medium">{{ item.quantity }}</td>
+                                <td class="px-4 py-3 text-right font-medium">{{ item.quantity_received }}</td>
+                                <td class="px-4 py-3 text-right text-gray-600">{{ invoice.po.currency }} {{ item.unit_price }}</td>
+                                <td class="px-4 py-3 text-right text-gray-600">
+                                    {% if item.tax_rate > 0 %}
+                                        <span class="text-xs">{{ item.tax_rate }}% ({{ item.get_tax_type_display }})</span>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-right text-gray-600">
+                                    {% if item.discount_rate > 0 %}
+                                        <span class="text-xs">{{ item.discount_rate }}% ({{ item.get_discount_type_display }})</span>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-right font-bold text-gray-900">{{ invoice.po.currency }} {{ item.line_total }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vendor & Workflow -->
+        <div class="space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Vendor Details</h3>
+                <div class="flex items-center mb-4">
+                    <div class="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center text-lg font-bold text-gray-600 mr-4">
+                        {{ invoice.po.vendor.name|slice:":2"|upper }}
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-900">{{ invoice.po.vendor.name }}</h4>
+                        <p class="text-sm text-gray-500">ID: {{ invoice.po.vendor.id }}</p>
+                    </div>
+                </div>
+                <div class="border-t border-gray-100 pt-4 mt-4">
+                    <p class="text-sm text-gray-600"><i class="fas fa-envelope mr-2 w-4"></i> {{ invoice.po.vendor.email }}</p>
+                    <p class="text-sm text-gray-600 mt-2"><i class="fas fa-phone mr-2 w-4"></i> {{ invoice.po.vendor.phone_number }}</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Workflow</h3>
+                <ul class="relative border-l-2 border-gray-200 ml-3 space-y-6">
+                    <li class="mb-2 ml-6">
+                        <span class="absolute -left-2 top-0 flex items-center justify-center w-4 h-4 bg-green-500 rounded-full ring-4 ring-white">
+                        </span>
+                        <h4 class="font-bold text-gray-900 text-sm">Invoice Received</h4>
+                        <p class="text-xs text-gray-500">{{ invoice.created_at|date:"M d, H:i" }}</p>
+                    </li>
+                    {% if invoice.status == 'approved' or invoice.status == 'paid' %}
+                    <li class="mb-2 ml-6">
+                        <span class="absolute -left-2 top-16 flex items-center justify-center w-4 h-4 bg-green-500 rounded-full ring-4 ring-white">
+                        </span>
+                        <h4 class="font-bold text-gray-900 text-sm">Approved & Paid</h4>
+                        <p class="text-xs text-gray-500">{{ invoice.updated_at|date:"M d, H:i" }}</p>
+                    </li>
+                    {% elif invoice.status == 'rejected' or invoice.status == 'disputed' %}
+                    <li class="mb-2 ml-6">
+                        <span class="absolute -left-2 top-16 flex items-center justify-center w-4 h-4 bg-red-500 rounded-full ring-4 ring-white">
+                        </span>
+                        <h4 class="font-bold text-gray-900 text-sm">Rejected</h4>
+                        <p class="text-xs text-gray-500">{{ invoice.updated_at|date:"M d, H:i" }}</p>
+                    </li>
+                    {% else %}
+                    <li class="mb-2 ml-6">
+                        <span class="absolute -left-2 top-16 flex items-center justify-center w-4 h-4 bg-gray-200 rounded-full ring-4 ring-white">
+                        </span>
+                        <h4 class="font-medium text-gray-500 text-sm">Pending Approval</h4>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

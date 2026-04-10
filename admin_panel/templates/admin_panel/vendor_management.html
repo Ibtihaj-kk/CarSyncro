@@ -1,0 +1,204 @@
+{% extends 'admin_panel/base.html' %}
+{% block header_title %}Vendor Management{% endblock %}
+
+{% block content %}
+<!-- Statistics -->
+<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+    <a href="?tab=all{% for key, value in preserved_query_params %}{% if key != 'tab' and key != 'status' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-white p-4 rounded-2xl border border-gray-200 shadow-sm text-center hover:shadow-md hover:border-gray-300 transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <p class="text-xs font-bold text-gray-400 uppercase">Total</p>
+        <p class="text-2xl font-extrabold text-gray-900">{{ total_vendors|default:"0" }}</p>
+    </a>
+    <a href="?tab=all&status=active{% for key, value in preserved_query_params %}{% if key != 'tab' and key != 'status' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-green-50 p-4 rounded-2xl border border-green-200 text-center hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <p class="text-xs font-bold text-green-600 uppercase">Active</p>
+        <p class="text-2xl font-extrabold text-green-700">{{ active_vendors|default:"0" }}</p>
+    </a>
+    <a href="?tab=pending&status={% for key, value in preserved_query_params %}{% if key != 'tab' and key != 'status' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-yellow-50 p-4 rounded-2xl border border-yellow-200 text-center hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <p class="text-xs font-bold text-yellow-600 uppercase">Pending</p>
+        <p class="text-2xl font-extrabold text-yellow-700">{{ pending_vendors|default:"0" }}</p>
+    </a>
+    <a href="?tab=all&status=inactive{% for key, value in preserved_query_params %}{% if key != 'tab' and key != 'status' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-blue-50 p-4 rounded-2xl border border-blue-200 text-center hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <p class="text-xs font-bold text-blue-600 uppercase">Inactive</p>
+        <p class="text-2xl font-extrabold text-blue-700">{{ inactive_vendors|default:"0" }}</p>
+    </a>
+    <a href="?tab=all&status=suspended{% for key, value in preserved_query_params %}{% if key != 'tab' and key != 'status' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-red-50 p-4 rounded-2xl border border-red-200 text-center hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <p class="text-xs font-bold text-red-600 uppercase">Suspended</p>
+        <p class="text-2xl font-extrabold text-red-700">{{ suspended_vendors|default:"0" }}</p>
+    </a>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="flex gap-4 mb-6 border-b">
+    <a href="?tab=all"
+        class="pb-3 px-2 font-bold text-sm {% if not tab or tab == 'all' %}text-black border-b-2 border-black{% else %}text-gray-500{% endif %}">All
+        Vendors</a>
+    <a href="?tab=pending"
+        class="pb-3 px-2 font-bold text-sm {% if tab == 'pending' %}text-black border-b-2 border-black{% else %}text-gray-500{% endif %}">Pending
+        Approval</a>
+    <a href="{% url 'admin_panel:vendor_approval_queue' %}"
+        class="pb-3 px-2 font-bold text-sm text-gray-500">Applications</a>
+</div>
+
+<div class="bg-white rounded-2xl border shadow-sm overflow-hidden">
+    <div class="p-6 border-b border-gray-200 flex flex-col md:flex-row justify-between items-center gap-4">
+        <form method="GET" class="flex gap-3 flex-wrap w-full">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <div class="relative flex-grow md:flex-grow-0 md:w-64">
+                <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                <input type="text" name="search" value="{{ search }}"
+                    class="w-full pl-10 pr-4 py-2 bg-gray-50 border rounded-xl text-sm" placeholder="Search vendors...">
+            </div>
+            <select name="status" onchange="this.form.submit()"
+                class="bg-white border text-gray-700 py-2 px-4 rounded-xl font-bold text-sm">
+                <option value="">All Status</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-gray-50 text-xs uppercase font-bold text-gray-500">
+                <tr>
+                    <th class="px-6 py-4">Vendor</th>
+                    <th class="px-6 py-4">Contact</th>
+                    <th class="px-6 py-4">Listings</th>
+                    <th class="px-6 py-4">Rating</th>
+                    <th class="px-6 py-4">Status</th>
+                    <th class="px-6 py-4">Joined</th>
+                    <th class="px-6 py-4 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                {% for vendor in vendors %}
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            {% if vendor.logo %}
+                            <img src="{{ vendor.logo.url }}" class="w-10 h-10 rounded-full object-cover">
+                            {% else %}
+                            <div
+                                class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center text-white font-bold">
+                                {{ vendor.name|slice:":1"|upper }}
+                            </div>
+                            {% endif %}
+                            <div>
+                                <p class="font-bold">{{ vendor.name }}</p>
+                                <p class="text-xs text-gray-500">{{ vendor.bp_number }}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <p class="text-sm">{{ vendor.user.email }}</p>
+                        {% if vendor.phone %}
+                        <p class="text-xs text-gray-500">{{ vendor.phone }}</p>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 font-bold">{{ vendor.listing_count|default:"0" }}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-1">
+                            <i class="fas fa-star text-yellow-400 text-xs"></i>
+                            <span class="font-bold">{{ vendor.rating|floatformat:1|default:"-" }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-1 rounded-full text-xs font-bold
+                            {% if vendor.status == 'active' %}bg-green-100 text-green-700
+                            {% elif vendor.status == 'pending' %}bg-yellow-100 text-yellow-700
+                            {% elif vendor.status == 'suspended' %}bg-red-100 text-red-700
+                            {% else %}bg-gray-100 text-gray-700{% endif %}">
+                            {{ vendor.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-gray-500">{{ vendor.created_at|date:"M d, Y" }}</td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="flex items-center justify-end gap-1">
+                            <a href="{% url 'admin_panel:vendor_detail' vendor.id %}"
+                                class="text-gray-400 hover:text-black mx-1" title="View">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{% url 'admin_panel:vendor_documents' vendor.id %}"
+                                class="text-gray-400 hover:text-black mx-1" title="Documents">
+                                <i class="fas fa-file-alt"></i>
+                            </a>
+                            <a href="{% url 'admin_panel:vendor_balance' vendor.id %}"
+                                class="text-gray-400 hover:text-black mx-1" title="Balance">
+                                <i class="fas fa-wallet"></i>
+                            </a>
+                            {% if vendor.status == 'pending' %}
+                            <form method="POST" action="{% url 'admin_panel:update_vendor_status' vendor.id %}"
+                                class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="active">
+                                <button type="submit"
+                                    class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold hover:bg-green-200"
+                                    title="Approve">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{% url 'admin_panel:update_vendor_status' vendor.id %}"
+                                class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="inactive">
+                                <button type="submit"
+                                    class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold hover:bg-red-200"
+                                    title="Reject">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                        <i class="fas fa-store text-4xl mb-4 text-gray-300"></i>
+                        <p>No vendors found</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="px-6 py-4 border-t border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <span class="text-sm text-gray-500">
+                Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} vendors
+            </span>
+            <form method="GET" class="flex items-center gap-2">
+                {% for key, value in preserved_query_params %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                <span class="text-sm text-gray-500">Per page</span>
+                <select name="per_page" onchange="this.form.submit()"
+                    class="bg-white border border-gray-200 text-gray-700 py-1.5 px-3 rounded-lg font-bold text-sm">
+                    {% for opt in per_page_options %}
+                    <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>{{ opt }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+        <div class="flex gap-2">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if query_string %}&{{ query_string }}{% endif %}"
+                class="px-4 py-2 border rounded-lg text-sm font-medium hover:bg-gray-50">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if query_string %}&{{ query_string }}{% endif %}"
+                class="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

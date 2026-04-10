@@ -1,0 +1,7 @@
+{% load static %}
+{% if component.is_active %}
+<div class="component component-{{ component.component_type }} my-8 {% if forloop.first %}mt-0{% endif %}">
+    {% block component_content %}
+    {% endblock %}
+</div>
+{% endif %}

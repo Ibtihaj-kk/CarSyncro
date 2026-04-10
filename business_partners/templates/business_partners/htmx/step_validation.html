@@ -1,0 +1,33 @@
+{% if not is_valid %}
+    <div class="mt-2 space-y-1">
+        {% for field, error in errors.items %}
+            <div class="text-red-600 text-sm">{{ error }}</div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="hidden">success</div>
+    <script>
+        // Trigger step navigation after successful validation
+        setTimeout(function() {
+            // Navigate to next step using the global showStep function
+            const currentStep = {{ step_number }};
+            const nextStep = currentStep + 1;
+            
+            // Check if next step exists
+            const nextEl = document.getElementById('step-' + nextStep);
+            if (nextEl) {
+                if (typeof showStep === 'function') {
+                    showStep(nextStep);
+                } else {
+                    // Fallback if showStep is not defined
+                    document.getElementById('step-' + currentStep).classList.add('hidden');
+                    nextEl.classList.remove('hidden');
+                }
+            } else {
+                // If no next step, we might want to submit the form if it's the last step
+                // or just stay on the current step if it was just validation
+                console.log('No next step found for step ' + nextStep);
+            }
+        }, 100);
+    </script>
+{% endif %}

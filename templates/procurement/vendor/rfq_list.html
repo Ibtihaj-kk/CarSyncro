@@ -1,0 +1,65 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-black tracking-tight">Requests for Quotation (RFQs)</h1>
+        <a href="{% url 'procurement:vendor_quotation_list' %}" 
+           class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center">
+            <i class="fas fa-file-invoice-dollar mr-2"></i> Manage Manual Quotations
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">RFQ #</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Title</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Deadline</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for rfq in rfqs %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ rfq.rfq_number }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600 font-medium">
+                            {{ rfq.title }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ rfq.deadline|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-sm">
+                            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                                {% if rfq.status == 'published' %}bg-green-100 text-green-800
+                                {% elif rfq.status == 'closed' %}bg-red-100 text-red-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ rfq.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{% url 'procurement:vendor_rfq_detail' rfq.pk %}" 
+                               class="bg-black hover:bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md transition-colors">
+                                View Details
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                            No RFQs found. You haven't been invited to any bids yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

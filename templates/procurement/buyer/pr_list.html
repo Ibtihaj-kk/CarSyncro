@@ -1,0 +1,68 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Purchase Requisitions</h1>
+        <a href="{% url 'procurement:buyer_pr_create' %}" class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg transition-colors">
+            <i class="fas fa-plus mr-2"></i> New Requisition
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gray-50 border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">PR Number</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Requested By</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Department</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Required Date</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for pr in requisitions %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ pr.pr_number }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-900">
+                            {{ pr.requested_by.get_full_name|default:pr.requested_by.email }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ pr.department }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ pr.required_date|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-sm">
+                            <span class="px-2 py-1 text-xs font-medium rounded-full 
+                                {% if pr.status == 'approved' %}bg-green-100 text-green-800
+                                {% elif pr.status == 'rfq_generated' %}bg-blue-100 text-blue-800
+                                {% elif pr.status == 'rejected' %}bg-red-100 text-red-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ pr.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{% url 'procurement:buyer_pr_detail' pr.pk %}" class="text-black hover:text-gray-600 font-bold text-xs uppercase tracking-wider">
+                                View
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                            No requisitions found. Create one to get started.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,282 @@
+
+{% extends 'business_partners/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}Manage Return #{{ rma.rma_number }} - Vendor Portal{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800">Manage Return Request</h2>
+            <p class="text-sm text-gray-500 mt-1">RMA #{{ rma.rma_number }} - <span class="font-medium">{{ rma.get_status_display }}</span></p>
+        </div>
+        <a href="{% url 'returns:vendor_list' %}" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none transition-colors">
+            <i class="fas fa-arrow-left mr-2"></i> Back to List
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Return Details Column -->
+        <div class="lg:col-span-2 space-y-6">
+            
+            <!-- Financial Summary -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                    <h5 class="text-lg font-bold text-gray-800">Financial Summary</h5>
+                    <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold">Refundable</span>
+                </div>
+                <div class="p-6 flex justify-between items-center">
+                    <div>
+                        <p class="text-sm text-gray-500">Total Refund Amount</p>
+                        <p class="text-xs text-gray-400">Original: {{ rma.currency }} {{ rma.total_refund_amount }}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-3xl font-bold text-gray-900">{% vendor_currency_value rma.total_refund_amount from_currency=rma.currency %}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                    <h5 class="text-lg font-bold text-gray-800">Return Items</h5>
+                </div>
+                <div class="p-6">
+                    <form method="post" id="inspectionForm">
+                        {% csrf_token %}
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Qty</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Condition (User)</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Resolution</th>
+                                        {% if rma.status == 'received' or rma.status == 'inspected' %}
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Restockable?</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Inspection Notes</th>
+                                        {% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    {% for item in rma.items.all %}
+                                        <tr>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                                {% if item.order_item.part %}
+                                                    <div class="flex flex-col">
+                                                        <span class="font-medium">{{ item.order_item.part.material_description }}</span>
+                                                        <span class="text-xs text-gray-500 font-mono">{{ item.order_item.part.parts_number }}</span>
+                                                    </div>
+                                                {% else %}
+                                                    <div class="flex flex-col">
+                                                        <span class="font-medium">{{ item.order_item.part_description|default:"Item" }}</span>
+                                                        {% if item.order_item.part_number %}
+                                                            <span class="text-xs text-gray-500 font-mono">{{ item.order_item.part_number }}</span>
+                                                        {% endif %}
+                                                    </div>
+                                                {% endif %}
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ item.quantity }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">{{ item.get_condition_display }}</span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ item.get_resolution_display }}</td>
+                                            
+                                            {% if rma.status == 'received' %}
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    <label class="relative inline-flex items-center cursor-pointer">
+                                                        <input type="checkbox" name="item_{{ item.id }}_restockable" {% if item.is_restockable %}checked{% endif %} class="sr-only peer">
+                                                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                                    </label>
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    <input type="text" class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-black focus:border-black sm:text-sm" name="item_{{ item.id }}_notes" placeholder="Notes..." value="{{ item.inspection_notes }}">
+                                                </td>
+                                            {% elif rma.status == 'inspected' or rma.status == 'completed' %}
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    {% if item.is_restockable %}
+                                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Yes</span>
+                                                    {% else %}
+                                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">No</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ item.inspection_notes|default:"-" }}</td>
+                                            {% endif %}
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                    <h5 class="text-lg font-bold text-gray-800">Customer Reason</h5>
+                </div>
+                <div class="p-6">
+                    <p class="text-gray-700 leading-relaxed">{{ rma.reason }}</p>
+                </div>
+            </div>
+            
+            {% if rma.admin_notes %}
+            <div class="bg-yellow-50 rounded-xl shadow-sm border border-yellow-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-yellow-200 bg-yellow-100">
+                    <h5 class="text-lg font-bold text-yellow-800">Rejection/Admin Notes</h5>
+                </div>
+                <div class="p-6">
+                    <p class="text-yellow-900">{{ rma.admin_notes }}</p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Actions Column -->
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden sticky top-6">
+                <div class="px-6 py-4 border-b border-gray-100 bg-black">
+                    <h5 class="text-lg font-bold text-white">Actions</h5>
+                </div>
+                <div class="p-6">
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-500 mb-1">Current Status</label>
+                        <h4 class="text-xl font-bold text-black">{{ rma.get_status_display }}</h4>
+                    </div>
+                    
+                    <hr class="border-gray-100 mb-6">
+
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <!-- Workflow Buttons -->
+                        <div class="space-y-3">
+                        {% if rma.status == 'requested' %}
+                            <button type="submit" name="action" value="approve" class="w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors">
+                                <i class="fas fa-check mr-2"></i> Approve RMA
+                            </button>
+                            <button type="button" onclick="openRejectModal()" class="w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors">
+                                <i class="fas fa-times mr-2"></i> Reject
+                            </button>
+
+                        {% elif rma.status == 'approved' or rma.status == 'shipped' %}
+                            <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-4">
+                                <div class="flex">
+                                    <div class="flex-shrink-0">
+                                        <i class="fas fa-info-circle text-blue-400"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm text-blue-700">
+                                            Customer has been notified to ship items. Once package arrives, mark as received.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="submit" name="action" value="receive" class="w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
+                                <i class="fas fa-box-open mr-2"></i> Mark as Received
+                            </button>
+
+                        {% elif rma.status == 'received' %}
+                            <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4">
+                                <div class="flex">
+                                    <div class="flex-shrink-0">
+                                        <i class="fas fa-exclamation-triangle text-yellow-400"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm text-yellow-700">
+                                            Please inspect items above and save results before completing.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="submit" form="inspectionForm" name="action" value="inspect" class="w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-xl shadow-sm text-sm font-bold text-black bg-yellow-400 hover:bg-yellow-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition-colors">
+                                <i class="fas fa-search mr-2"></i> Save Inspection Results
+                            </button>
+
+                        {% elif rma.status == 'inspected' %}
+                            <div class="bg-green-50 border-l-4 border-green-400 p-4 mb-4">
+                                <div class="flex">
+                                    <div class="flex-shrink-0">
+                                        <i class="fas fa-check-circle text-green-400"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm text-green-700">
+                                            Inspection complete. Ready to finalize return (Restock & Refund).
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="submit" name="action" value="complete" class="w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors">
+                                <i class="fas fa-check-double mr-2"></i> Complete Return
+                            </button>
+                            
+                        {% elif rma.status == 'completed' %}
+                            <div class="bg-green-50 border-l-4 border-green-400 p-4">
+                                <div class="flex">
+                                    <div class="flex-shrink-0">
+                                        <i class="fas fa-check-circle text-green-400"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm text-green-700">
+                                            Return process completed on {{ rma.completed_at|date:"M d, Y" }}.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reject Modal -->
+<div id="rejectModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" onclick="closeRejectModal()"></div>
+        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+        <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+            <form method="post">
+                {% csrf_token %}
+                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class="fas fa-exclamation-triangle text-red-600"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">Reject Return Request</h3>
+                            <div class="mt-2">
+                                <div class="mb-3">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Reason for Rejection</label>
+                                    <textarea name="reject_reason" class="shadow-sm focus:ring-red-500 focus:border-red-500 block w-full sm:text-sm border-gray-300 rounded-md" rows="3" required></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                    <button type="submit" name="action" value="reject" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm">
+                        Confirm Rejection
+                    </button>
+                    <button type="button" onclick="closeRejectModal()" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openRejectModal() {
+        document.getElementById('rejectModal').classList.remove('hidden');
+    }
+
+    function closeRejectModal() {
+        document.getElementById('rejectModal').classList.add('hidden');
+    }
+</script>
+{% endblock %}

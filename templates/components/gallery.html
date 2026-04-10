@@ -1,0 +1,22 @@
+{% extends "components/base_component.html" %}
+
+{% block component_content %}
+<div class="container mx-auto px-4">
+    {% if component.layout == 'grid' %}
+    <div class="grid grid-cols-1 {% if component.columns == 2 %}md:grid-cols-2{% elif component.columns == 3 %}md:grid-cols-3{% elif component.columns == 4 %}md:grid-cols-4{% else %}md:grid-cols-6{% endif %} gap-4">
+        {% for image in component.images|dictsort:"order" %}
+        <div class="gallery-item group relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-all duration-300">
+            <img src="{{ image.image }}" alt="{{ image.alt|default:image.caption }}" 
+                 class="w-full h-{% if component.thumbnail_size == 'small' %}32{% elif component.thumbnail_size == 'medium' %}48{% else %}64{% endif %} object-cover transform group-hover:scale-105 transition-transform duration-500">
+            
+            {% if image.caption %}
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-12 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                <p class="text-white font-medium text-sm">{{ image.caption }}</p>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

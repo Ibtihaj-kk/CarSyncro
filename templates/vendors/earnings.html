@@ -1,0 +1,197 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}Earnings - CarSyncro{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Wallet & Earnings</h1>
+        <p class="text-gray-500 text-sm mt-1">Manage payouts, track revenue, and download statements.</p>
+    </div>
+    <div class="flex gap-3">
+        <button class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-bold hover:bg-gray-50 shadow-sm flex items-center">
+            <i class="fas fa-cog mr-2"></i> Payout Settings
+        </button>
+        <button class="bg-black text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-gray-800 shadow-lg flex items-center">
+            <i class="fas fa-arrow-down mr-2"></i> Withdraw Funds
+        </button>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <!-- Available to Withdraw -->
+    <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white relative overflow-hidden">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-white/70 z-10">{% vendor_currency_symbol %}</span>
+        <div class="absolute right-0 top-0 opacity-10 transform translate-x-2 -translate-y-2">
+            <i class="fas fa-wallet text-9xl"></i>
+        </div>
+        <p class="text-green-100 text-xs font-bold uppercase tracking-wider mb-1">Available to Withdraw</p>
+        <h2 class="text-2xl font-extrabold mb-4">{% vendor_currency_value available_balance|default:0 %}</h2>
+        <div class="flex items-center text-xs text-green-100 bg-green-700 bg-opacity-30 inline-block px-2 py-1 rounded">
+            <i class="fas fa-check-circle mr-1"></i> Cleared & Ready
+        </div>
+    </div>
+
+    <!-- Pending Clearance -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 relative">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Pending Clearance</p>
+                <h2 class="text-2xl font-extrabold text-gray-900 mb-1">{% vendor_currency_value pending_clearance|default:0 %}</h2>
+                <p class="text-xs text-gray-400">From recent orders (last 7 days)</p>
+            </div>
+            <div class="bg-yellow-100 p-3 rounded-lg text-yellow-600">
+                <i class="fas fa-clock text-xl"></i>
+            </div>
+        </div>
+        <div class="mt-4 w-full bg-gray-100 rounded-full h-1.5">
+            <div class="bg-yellow-400 h-1.5 rounded-full" style="width: 60%"></div>
+        </div>
+        <p class="text-xs text-gray-400 mt-2 text-right">Est. clearance: Next Payment Cycle</p>
+    </div>
+
+    <!-- Total Withdrawn -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 relative">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+         <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Total Withdrawn</p>
+                <h2 class="text-2xl font-extrabold text-gray-900 mb-1">{% vendor_currency_value total_withdrawn|default:0 %}</h2>
+                <p class="text-xs text-gray-400">Lifetime earnings paid out</p>
+            </div>
+            <div class="bg-gray-100 p-3 rounded-lg text-gray-600">
+                <i class="fas fa-university text-xl"></i>
+            </div>
+        </div>
+         <div class="mt-4 flex items-center text-xs text-green-600 font-bold">
+            <i class="fas fa-arrow-up mr-1"></i> +0% vs last month
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    
+    <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col min-h-[500px]">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+            <h3 class="font-bold text-gray-900">Recent Transactions</h3>
+            <button class="text-sm text-blue-600 hover:underline">View All</button>
+        </div>
+        
+        <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
+                        <th class="px-6 py-3 font-medium">Date</th>
+                        <th class="px-6 py-3 font-medium">Description</th>
+                        <th class="px-6 py-3 font-medium">Type</th>
+                        <th class="px-6 py-3 font-medium">Amount</th>
+                        <th class="px-6 py-3 font-medium">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                    {% for transaction in recent_transactions %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="px-6 py-4 text-gray-500">{{ transaction.date|date:"M d, Y" }}</td>
+                        <td class="px-6 py-4">
+                            <div class="font-bold text-gray-900">{{ transaction.reference }}</div>
+                            <div class="text-xs text-gray-500">{{ transaction.notes|default:"No description" }}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-0.5 rounded text-xs font-bold uppercase
+                                {% if transaction.type == 'payout' or transaction.type == 'payment' %}
+                                    bg-blue-50 text-blue-600
+                                {% elif transaction.type == 'commission' %}
+                                    bg-red-50 text-red-600
+                                {% else %}
+                                    bg-gray-100 text-gray-600
+                                {% endif %}">
+                                {{ transaction.type }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 font-bold {% if transaction.amount < 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                            {% vendor_currency_value transaction.amount %}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if transaction.status == 'completed' %}
+                            <span class="text-green-600 text-xs font-bold"><i class="fas fa-check mr-1"></i> Completed</span>
+                            {% elif transaction.status == 'pending' %}
+                            <span class="text-yellow-600 text-xs font-bold"><i class="fas fa-clock mr-1"></i> Pending</span>
+                            {% else %}
+                            <span class="text-gray-400 text-xs font-bold">{{ transaction.status|title }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">No recent transactions found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="space-y-6">
+        
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h3 class="font-bold text-gray-900 mb-4">Revenue Trend</h3>
+            <div class="h-48 w-full">
+                <canvas id="financeChart"></canvas>
+            </div>
+            <div class="mt-4 text-center">
+                <p class="text-xs text-gray-400">Last 6 Months</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h3 class="font-bold text-gray-900 mb-4">Monthly Statements</h3>
+            <ul class="space-y-3">
+                <li class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition cursor-pointer">
+                    <div class="flex items-center">
+                        <i class="fas fa-file-pdf text-red-500 mr-3 text-xl"></i>
+                        <div>
+                            <p class="text-sm font-bold text-gray-900">September 2025</p>
+                            <p class="text-xs text-gray-500">PDF • 1.2 MB</p>
+                        </div>
+                    </div>
+                    <i class="fas fa-download text-gray-400 hover:text-black"></i>
+                </li>
+                <!-- Add more dummy or real statements here -->
+            </ul>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // CHART CONFIG
+    const ctx = document.getElementById('financeChart').getContext('2d');
+    const revenueLabels = JSON.parse('{{ revenue_labels|safe }}');
+    const revenueData = JSON.parse('{{ revenue_data|safe }}');
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: revenueLabels,
+            datasets: [{
+                label: 'Net Earnings',
+                data: revenueData,
+                backgroundColor: '#10B981',
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, grid: { display: false } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+</script>
+{% endblock %}

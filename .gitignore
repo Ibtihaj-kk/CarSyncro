@@ -1,0 +1,44 @@
+# Ignore MySQL data files
+mysql/data/
+*.sock
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+
+# Ignore logs
+logs/
+
+# Ignore media files
+media/
+
+# Ignore temporary files
+tmp/
+
+# Ignore environment variables
+.env
+
+# Ignore Docker files
+docker-compose.yml
+
+
+# Ignore project documentation
+TECHNICAL_ARCHITECTURE.md
+TECHNICAL_ARCHITECTURE_DIAGRAM.html
+BUSINESS_FLOW_DIAGRAM.html
+Car_Parts_Procurement_Module.md
+PROCUREMENT_ANALYSIS.md
+vehicle_master_data.md
+
+# Ignore seed scripts
+seed_procurement_permissions.py
+
+# Ignore update script
+update_env_security.py
+
+# Ignore Trae AI files
+.trae/
+
+
+# Ignore passenger WSGI file
+passenger_wsgi.py

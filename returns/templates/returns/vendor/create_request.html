@@ -1,0 +1,172 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-50 pb-12">
+    <!-- Header Section -->
+    <div class="bg-white border-b border-gray-200 bg-gradient-to-r from-white to-gray-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="py-8 flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Create Return Request</h1>
+                    <p class="mt-2 text-sm text-gray-500 flex items-center">
+                        <i class="fas fa-undo mr-2 text-indigo-500"></i>
+                        For {% if order_type == 'platform' %}Order #{{ order.order_number }}{% else %}PO #{{ order.po_number }}{% endif %}
+                    </p>
+                </div>
+                <a href="{% url 'returns:vendor_select_order' %}" class="inline-flex items-center px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm">
+                    <i class="fas fa-arrow-left mr-2"></i> Back to Orders
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+        <form method="post" id="returnForm" class="space-y-8">
+            {% csrf_token %}
+            
+            <!-- Items Section -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                    <h3 class="text-lg font-bold text-gray-900">Select Items to Return</h3>
+                    <span class="text-xs bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full font-bold">{{ items.count }} Items Available</span>
+                </div>
+                
+                <div class="divide-y divide-gray-100">
+                    {% for item in items %}
+                        <div class="p-6 transition-all hover:bg-gray-50 group">
+                            <div class="flex items-start gap-4">
+                                <div class="pt-1">
+                                    <input id="item_{{ item.id }}_selected" name="item_{{ item.id }}_selected" type="checkbox" class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer item-checkbox">
+                                </div>
+                                <div class="flex-1">
+                                    <label for="item_{{ item.id }}_selected" class="cursor-pointer block">
+                                        <div class="flex justify-between items-start">
+                                            <div>
+                                                <h4 class="text-base font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
+                                                    {% if item.part %}
+                                                        {{ item.part.material_description }}
+                                                    {% else %}
+                                                        {{ item.part_description|default:"Item" }}
+                                                    {% endif %}
+                                                </h4>
+                                                {% if item.part %}
+                                                <p class="text-xs text-gray-500 font-mono mt-1">
+                                                    {{ item.part.parts_number }}
+                                                </p>
+                                                {% endif %}
+                                            </div>
+                                            <span class="font-mono font-bold text-gray-900 bg-gray-100 px-2 py-1 rounded text-sm">
+                                                {% vendor_currency_symbol %} {% vendor_currency_value item.unit_price|default:item.price from_currency=order.currency %}
+                                            </span>
+                                        </div>
+                                    </label>
+                                    
+                                    <div class="mt-2 flex items-center text-sm text-gray-500">
+                                        <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-xs font-medium mr-2">Purchased Qty: {{ item.quantity_received|default:item.quantity }}</span>
+                                    </div>
+                                    
+                                    <!-- Hidden Details Section -->
+                                    <div id="item_{{ item.id }}_details" class="hidden mt-6 bg-gray-50 rounded-xl p-5 border border-gray-200 animate-fade-in-down">
+                                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                            <div>
+                                                <label for="item_{{ item.id }}_qty" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Return Qty</label>
+                                                <div class="relative">
+                                                    <input type="number" name="item_{{ item.id }}_qty" id="item_{{ item.id }}_qty" min="1" max="{{ item.quantity_received|default:item.quantity }}" value="1" 
+                                                           class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-2.5">
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label for="item_{{ item.id }}_condition" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Condition</label>
+                                                <select id="item_{{ item.id }}_condition" name="item_{{ item.id }}_condition" 
+                                                        class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-2.5">
+                                                    <option value="new">New / Unopened</option>
+                                                    <option value="open_box">Open Box</option>
+                                                    <option value="damaged">Damaged / Defective</option>
+                                                    <option value="wrong_item">Wrong Item Sent</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label for="item_{{ item.id }}_resolution" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Resolution</label>
+                                                <select id="item_{{ item.id }}_resolution" name="item_{{ item.id }}_resolution" 
+                                                        class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-2.5">
+                                                    <option value="refund">Refund</option>
+                                                    <option value="replacement">Replacement</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Reason Section -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                    <h3 class="text-lg font-bold text-gray-900">Return Reason</h3>
+                </div>
+                <div class="p-6">
+                    <label for="reason" class="block text-sm font-bold text-gray-700 mb-2">Please provide a detailed reason <span class="text-red-500">*</span></label>
+                    <textarea id="reason" name="reason" rows="4" 
+                              class="block w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-4" 
+                              placeholder="e.g., Item arrived damaged, wrong size, etc." required></textarea>
+                    <p class="mt-2 text-xs text-gray-500">Provide as much detail as possible to expedite your return request.</p>
+                </div>
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="flex items-center justify-end gap-4 pt-4 border-t border-gray-200">
+                <a href="{% url 'returns:vendor_select_order' %}" class="inline-flex items-center px-6 py-3 border border-gray-300 shadow-sm text-sm font-bold rounded-xl text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all">
+                    Cancel
+                </a>
+                <button type="submit" class="inline-flex items-center px-8 py-3 border border-transparent shadow-lg text-sm font-bold rounded-xl text-white bg-black hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black transition-all transform hover:-translate-y-0.5">
+                    <i class="fas fa-paper-plane mr-2"></i> Submit Request
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .animate-fade-in-down {
+        animation: fadeInDown 0.3s ease-out;
+    }
+    @keyframes fadeInDown {
+        0% {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Toggle details section when checkbox is checked
+        const checkboxes = document.querySelectorAll('.item-checkbox');
+        
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const itemId = this.id.replace('_selected', '');
+                const detailsDiv = document.getElementById(itemId + '_details');
+                
+                if (this.checked) {
+                    detailsDiv.classList.remove('hidden');
+                    // Highlight the parent container
+                    this.closest('.p-6').classList.add('bg-indigo-50/50');
+                } else {
+                    detailsDiv.classList.add('hidden');
+                    this.closest('.p-6').classList.remove('bg-indigo-50/50');
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "components/base_component.html" %}
+
+{% block component_content %}
+<div class="container mx-auto px-4 {% if component.max_width == 'narrow' %}max-w-3xl{% elif component.max_width == 'wide' %}max-w-6xl{% else %}w-full{% endif %}">
+    <div class="prose prose-lg mx-auto text-{{ component.text_alignment }}">
+        {% if component.allow_html %}
+            {{ component.content|safe }}
+        {% else %}
+            {{ component.content|linebreaks }}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

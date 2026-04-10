@@ -1,0 +1,161 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6">
+        <div class="flex justify-between items-center mb-4">
+            <a href="{% url 'procurement:vendor_po_list' %}" class="text-gray-500 hover:text-black text-sm font-medium transition-colors">
+                <i class="fas fa-arrow-left mr-2"></i> Back to Orders
+            </a>
+            <div class="flex gap-3">
+                {% if po.status == 'issued' %}
+                <form action="{% url 'procurement:vendor_po_acknowledge' po.pk %}" method="post" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="px-4 py-2 bg-black text-white rounded-lg text-sm font-bold hover:bg-gray-800 transition-colors shadow-sm">
+                        <i class="fas fa-check mr-2"></i> Acknowledge Order
+                    </button>
+                </form>
+                {% endif %}
+                
+                {% if po.status == 'acknowledged' or po.status == 'partially_received' or po.status == 'completed' %}
+                    {% if po.has_sufficient_inventory %}
+                    <a href="{% url 'procurement:vendor_invoice_create' po.pk %}" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-bold hover:bg-gray-50 transition-colors shadow-sm">
+                        <i class="fas fa-file-invoice-dollar mr-2"></i> Create Invoice
+                    </a>
+                    {% else %}
+                    <div class="px-4 py-2 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs font-bold shadow-sm flex items-center">
+                        <i class="fas fa-exclamation-triangle mr-2"></i>
+                        <span>You don't have enough inventory. Please update inventory stock before invoice creation.</span>
+                    </div>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-start">
+            <div>
+                <h1 class="text-2xl font-bold text-black tracking-tight">Purchase Order #{{ po.po_number }}</h1>
+                <p class="text-sm text-gray-500 mt-1 font-medium">Created on {{ po.created_at|date:"F d, Y" }}</p>
+            </div>
+            <div class="text-right">
+                <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                    {% if po.status == 'completed' %}bg-green-100 text-green-800
+                    {% elif po.status == 'cancelled' %}bg-red-100 text-red-800
+                    {% else %}bg-blue-100 text-blue-800{% endif %}">
+                    {{ po.get_status_display }}
+                </span>
+                <p class="mt-2 text-xl font-bold text-black tracking-tight">{{ po.currency }} {{ po.total_amount|intcomma }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Items -->
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden mb-6 border border-gray-100">
+        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Order Items</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Item</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Quantity</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Unit Price</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Tax</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Discount</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Total</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for item in po.items.all %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <div class="text-sm font-bold text-black">
+                                {% if item.part %}
+                                    {{ item.part.parts_number }} - {{ item.part.material_description }}
+                                {% else %}
+                                    {{ item.part_description }}
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-sm font-bold text-black text-right">{{ item.quantity }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600 font-medium text-right">{{ po.currency }} {{ item.unit_price|intcomma }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600 font-medium text-right">
+                            <div class="flex flex-col items-end">
+                                <span>{{ po.currency }} {{ item.tax_amount|intcomma }}</span>
+                                {% if item.tax_rate > 0 %}
+                                    <span class="text-[10px] text-gray-400">({{ item.tax_rate }}% {{ item.get_tax_type_display }})</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600 font-medium text-right">
+                            <div class="flex flex-col items-end">
+                                <span>{{ po.currency }} {{ item.discount_amount|intcomma }}</span>
+                                {% if item.discount_rate > 0 %}
+                                    <span class="text-[10px] text-gray-400">({{ item.discount_rate }}% {{ item.get_discount_type_display }})</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-sm font-bold text-black text-right">
+                            {{ po.currency }} {{ item.line_total|intcomma }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Payment Terms -->
+    <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Payment Terms</h3>
+        <p class="text-sm text-gray-600 font-medium leading-relaxed">{{ po.payment_terms|default:"Standard Terms Apply" }}</p>
+    </div>
+
+    <!-- Invoices -->
+    {% if invoices %}
+    <div class="mt-6 bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Invoices</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Invoice #</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Due Date</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Tax</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Discount</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for invoice in invoices %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-bold text-black">{{ invoice.invoice_number }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">{{ invoice.invoice_date }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">{{ invoice.due_date }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600 text-right">{{ invoice.currency }} {{ invoice.total_tax|intcomma }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600 text-right">{{ invoice.currency }} {{ invoice.total_discount|intcomma }}</td>
+                        <td class="px-6 py-4 text-sm font-bold text-black text-right">{{ invoice.currency }} {{ invoice.total_amount|intcomma }}</td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="px-2 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                                {% if invoice.status == 'paid' %}bg-green-100 text-green-800
+                                {% elif invoice.status == 'approved' %}bg-blue-100 text-blue-800
+                                {% elif invoice.status == 'rejected' %}bg-red-100 text-red-800
+                                {% else %}bg-gray-100 text-gray-600{% endif %}">
+                                {{ invoice.get_status_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

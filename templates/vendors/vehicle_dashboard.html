@@ -1,0 +1,110 @@
+{% extends "vendors/base.html" %}
+{% load static humanize %}
+{% load vendor_currency %}
+
+{% block content %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+        <!-- Total Vehicle Inventory Value -->
+        <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition relative">
+            <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+            <h3 class="text-2xl font-extrabold text-gray-900">{% vendor_currency_compact_value stats.vehicle_inventory_value preferred_currency True %}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Vehicle Inventory Value</p>
+            <div class="mt-2 text-[10px] text-gray-400 font-bold">{{ stats.active_vehicles_count|default:"0"|compact_number }} active listings</div>
+        </a>
+
+        <!-- Vehicles in Stock -->
+        <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition">
+            <h3 class="text-2xl font-extrabold text-gray-900">{{ stats.total_vehicles_in_stock|default:"0"|compact_number }}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Vehicles in Stock</p>
+            <div class="mt-2 text-[10px] text-gray-400 font-bold">{{ stats.available_vehicles|default:"0"|compact_number }} available</div>
+        </a>
+
+        <!-- Monthly Vehicle Sales -->
+        <a href="{% url 'business_partners:vendor_vehicles_list' %}?status=sold" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition relative">
+            <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+            <h3 class="text-2xl font-extrabold text-gray-900">{% vendor_currency_compact_value stats.monthly_vehicle_sales preferred_currency True %}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Monthly Vehicle Sales</p>
+            <div class="mt-2 flex items-center justify-center text-[10px] {% if stats.sales_growth >= 0 %}text-green-600{% else %}text-red-600{% endif %} font-bold">
+                <i class="fas {% if stats.sales_growth >= 0 %}fa-arrow-up{% else %}fa-arrow-down{% endif %} mr-1"></i> 
+                {{ stats.sales_growth|abs_val }}% vs last month
+            </div>
+        </a>
+
+        <!-- Average Days on Market -->
+        <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition">
+            <h3 class="text-2xl font-extrabold text-gray-900">{{ stats.avg_days_on_market|default:"0"|compact_number }}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Avg Days on Market</p>
+            <div class="mt-2 text-[10px] text-gray-400 font-bold">Inventory turnover</div>
+        </a>
+    </div>
+
+    <div class="max-w-4xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Vehicle Inventory Management -->
+            <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-car text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Vehicle Inventory</h3>
+                <p class="text-xs text-gray-500 mt-1">Manage vehicle listings and stock</p>
+            </a>
+
+            <!-- Add New Vehicle Listing -->
+            <a href="{% url 'business_partners:vendor_vehicle_create' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-plus-circle text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Add Vehicle Listing</h3>
+                <p class="text-xs text-gray-500 mt-1">Create new vehicle listings</p>
+            </a>
+
+            <!-- Vehicle Pricing Management -->
+            <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-tag text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Pricing Management</h3>
+                <p class="text-xs text-gray-500 mt-1">Set and optimize vehicle prices</p>
+            </a>
+
+            <!-- Vehicle Import/Export -->
+            <a href="{% url 'business_partners:vendor_vehicles_import' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-file-import text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Import/Export</h3>
+                <p class="text-xs text-gray-500 mt-1">Bulk vehicle data management</p>
+            </a>
+
+            <!-- Market Intelligence -->
+            <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-chart-line text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Market Intelligence</h3>
+                <p class="text-xs text-gray-500 mt-1">Competitor pricing and analysis</p>
+            </a>
+
+            <!-- Vehicle Photography -->
+            <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-camera text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Vehicle Photography</h3>
+                <p class="text-xs text-gray-500 mt-1">Manage vehicle photos and media</p>
+            </a>
+
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_css %}
+    <style>
+        /* Custom Card Hover Effect */
+        .action-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .action-card:hover { transform: translateY(-4px); box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); }
+        .action-card.is-disabled { opacity: 0.75; }
+        .action-card.is-disabled:hover { transform: none; box-shadow: none; }
+    </style>
+{% endblock %}

@@ -1,0 +1,634 @@
+{% extends 'vendors/base.html' %}
+{% load crispy_forms_tags %}
+{% load i18n %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-50 pb-12">
+    <!-- Header Section -->
+    <div class="bg-white border-b border-gray-200 bg-gradient-to-r from-white to-gray-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="py-8 flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">{% trans "Create Manual Quotation" %}</h1>
+                    <p class="mt-2 text-sm text-gray-500 flex items-center">
+                        <i class="fas fa-file-invoice-dollar mr-2 text-indigo-500"></i>
+                        {% trans "Create and manage customer quotations." %}
+                    </p>
+                </div>
+                <a href="{% url 'procurement:vendor_quotation_list' %}" 
+                   class="inline-flex items-center px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm">
+                    <i class="fas fa-arrow-left mr-2"></i>
+                    {% trans "Back to List" %}
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+        <form method="post" class="space-y-8" id="quotationForm">
+            {% csrf_token %}
+            
+            <!-- Quotation Details Section (Collapsible) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden collapsible-card">
+                <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white flex justify-between items-center cursor-pointer toggle-trigger">
+                    <h3 class="text-lg font-bold text-gray-900 flex items-center">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center mr-3">
+                            <i class="fas fa-info-circle text-sm"></i>
+                        </div>
+                        {% trans "Quotation Details" %}
+                    </h3>
+                    <i class="fas fa-chevron-up text-gray-400 transition-transform duration-200"></i>
+                </div>
+                <div class="collapsible-content transition-all duration-300 ease-in-out">
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">
+                                Reference #
+                            </label>
+                            {{ form.quotation_reference }}
+                        </div>
+                        <div class="md:col-span-2 lg:col-span-1">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">
+                                Customer Name
+                            </label>
+                            {{ form.customer_name }}
+                            {% if form.customer_name.errors %}
+                                <p class="text-red-500 text-xs mt-1">{{ form.customer_name.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">
+                                Valid Until
+                            </label>
+                            {{ form.valid_until }}
+                            {% if form.valid_until.errors %}
+                                <p class="text-red-500 text-xs mt-1">{{ form.valid_until.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">
+                                Currency
+                            </label>
+                            {{ form.currency }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Line Items Section (Collapsible) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden collapsible-card">
+                <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white flex justify-between items-center cursor-pointer toggle-trigger">
+                    <h3 class="text-lg font-bold text-gray-900 flex items-center">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center mr-3">
+                            <i class="fas fa-list text-sm"></i>
+                        </div>
+                        {% trans "Line Items" %}
+                    </h3>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="add-item-btn" class="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-bold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all shadow-sm" onclick="event.stopPropagation();">
+                            <i class="fas fa-plus mr-1.5"></i> Add Item
+                        </button>
+                        <i class="fas fa-chevron-up text-gray-400 transition-transform duration-200"></i>
+                    </div>
+                </div>
+                
+                <div class="collapsible-content transition-all duration-300 ease-in-out p-6">
+                    {{ items_formset.management_form }}
+                    
+                    <div id="formset-container" class="space-y-4">
+                        {% for form in items_formset %}
+                        <div class="item-row group bg-gray-50 rounded-xl p-4 border border-gray-200 hover:border-indigo-300 transition-all relative">
+                            <!-- Hidden Fields -->
+                            {{ form.id }}
+                            <div class="hidden">{{ form.DELETE }}</div> 
+                            
+                            <!-- Remove Button -->
+                            <button type="button" class="remove-row-btn absolute top-4 right-4 text-gray-400 hover:text-red-500 transition-colors p-1">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                                <!-- Product & Description (Col 1-5) -->
+                                <div class="lg:col-span-5 space-y-4">
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Product</label>
+                                        <div class="searchable-select-wrapper relative">
+                                            <select name="{{ form.part.html_name }}" class="hidden original-select">
+                                                <option value="" {% if not form.part.value %}selected{% endif %}>Select Product (Optional)</option>
+                                                {% for part in form.part.field.queryset %}
+                                                    <option value="{{ part.pk }}" 
+                                                            {% if form.part.value|stringformat:"s" == part.pk|stringformat:"s" %}selected{% endif %}
+                                                            data-price="{{ part.price }}" 
+                                                            data-desc="{{ part.material_description }}">
+                                                        {{ part.material_description }} ({{ part.parts_number }})
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                            
+                                            <div class="relative">
+                                                <input type="text" 
+                                                       class="search-select-input block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-8 cursor-text" 
+                                                       placeholder="Select Product..." 
+                                                       autocomplete="off">
+                                                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-gray-400">
+                                                    <i class="fas fa-chevron-down text-xs"></i>
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto hidden mt-1">
+                                                <!-- Options populated via JS -->
+                                            </div>
+                                        </div>
+                                        {% if form.part.errors %}
+                                            <p class="text-red-500 text-[10px] mt-1">{{ form.part.errors.0 }}</p>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Description</label>
+                                        {{ form.item_description }}
+                                        {% if form.item_description.errors %}
+                                            <p class="text-red-500 text-[10px] mt-1">{{ form.item_description.errors.0 }}</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                                <!-- Qty & Price (Col 6-8) -->
+                                <div class="lg:col-span-3 space-y-4">
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Qty</label>
+                                            {{ form.quantity_offered }}
+                                        </div>
+                                        <div>
+                                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Unit Price</label>
+                                            {{ form.unit_price }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Remarks</label>
+                                        {{ form.remarks }}
+                                    </div>
+                                </div>
+
+                                <!-- Tax & Discount (Col 9-12) -->
+                                <div class="lg:col-span-4 space-y-4">
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Tax</label>
+                                        <div class="flex gap-2">
+                                            <div class="w-1/2">
+                                                {{ form.tax_type }}
+                                            </div>
+                                            <div class="w-1/2">
+                                                {{ form.tax_rate }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Discount</label>
+                                        <div class="flex gap-2">
+                                            <div class="w-1/2">
+                                                {{ form.discount_type }}
+                                            </div>
+                                            <div class="w-1/2">
+                                                {{ form.discount_rate }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="mt-6 pt-6 border-t border-gray-100 flex justify-end items-center">
+                         <div class="text-right">
+                            <span class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Total Amount</span>
+                            <span class="text-3xl font-extrabold text-indigo-600" id="display-total">0.00</span>
+                         </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Hidden total amount field (calculated by JS) -->
+            <div class="hidden">
+                {{ form.total_amount }}
+            </div>
+
+            <!-- Form Actions -->
+            <div class="flex justify-end gap-3 pt-4">
+                <a href="{% url 'procurement:vendor_quotation_list' %}" class="px-6 py-3 bg-white border border-gray-300 text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm">
+                    Cancel
+                </a>
+                <button type="submit" class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-bold rounded-xl hover:from-indigo-700 hover:to-indigo-800 shadow-lg shadow-indigo-200 transition-all hover:-translate-y-0.5 active:translate-y-0">
+                    <i class="fas fa-save mr-2"></i> Save Quotation
+                </button>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Empty form template for cloning -->
+    <div id="empty-form-template" class="hidden">
+        <div class="item-row group bg-gray-50 rounded-xl p-4 border border-gray-200 hover:border-indigo-300 transition-all relative mt-4">
+            <!-- Hidden Fields -->
+            <input type="hidden" name="items-__prefix__-DELETE" id="id_items-__prefix__-DELETE">
+            
+            <!-- Remove Button -->
+            <button type="button" class="remove-row-btn absolute top-4 right-4 text-gray-400 hover:text-red-500 transition-colors p-1">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Product & Description (Col 1-5) -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Product</label>
+                        <div class="searchable-select-wrapper relative">
+                            <select name="items-__prefix__-part" class="hidden original-select">
+                                <option value="" selected>Select Product (Optional)</option>
+                                {% for part in items_formset.empty_form.part.field.queryset %}
+                                    <option value="{{ part.pk }}" data-price="{{ part.price }}" data-desc="{{ part.material_description }}">{{ part.material_description }} ({{ part.parts_number }})</option>
+                                {% endfor %}
+                            </select>
+                            
+                            <div class="relative">
+                                <input type="text" 
+                                       class="search-select-input block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-8 cursor-text" 
+                                       placeholder="Select Product..." 
+                                       autocomplete="off">
+                                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-gray-400">
+                                    <i class="fas fa-chevron-down text-xs"></i>
+                                </div>
+                            </div>
+                            
+                            <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto hidden mt-1">
+                                <!-- Options populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Description</label>
+                        <input type="text" name="items-__prefix__-item_description" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Item Name / Description">
+                    </div>
+                </div>
+
+                <!-- Qty & Price (Col 6-8) -->
+                <div class="lg:col-span-3 space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Qty</label>
+                            <input type="number" name="items-__prefix__-quantity_offered" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Unit Price</label>
+                            <input type="number" name="items-__prefix__-unit_price" step="0.01" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Remarks</label>
+                        <input type="text" name="items-__prefix__-remarks" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                    </div>
+                </div>
+
+                <!-- Tax & Discount (Col 9-12) -->
+                <div class="lg:col-span-4 space-y-4">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Tax</label>
+                        <div class="flex gap-2">
+                            <div class="w-1/2">
+                                <select name="items-__prefix__-tax_type" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                                    <option value="percent" selected>Percent</option>
+                                    <option value="fixed">Fixed</option>
+                                </select>
+                            </div>
+                            <div class="w-1/2">
+                                <input type="number" name="items-__prefix__-tax_rate" step="0.01" placeholder="0.00" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Discount</label>
+                        <div class="flex gap-2">
+                            <div class="w-1/2">
+                                <select name="items-__prefix__-discount_type" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                                    <option value="percent" selected>Percent</option>
+                                    <option value="fixed">Fixed</option>
+                                </select>
+                            </div>
+                            <div class="w-1/2">
+                                <input type="number" name="items-__prefix__-discount_rate" step="0.01" placeholder="0.00" class="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Custom styles for form elements to match manual_sale.html */
+    select, input[type="text"], input[type="number"], input[type="email"], input[type="tel"], input[type="date"], textarea {
+        display: block;
+        width: 100%;
+        padding: 0.625rem 1rem;
+        background-color: #f9fafb;
+        border: 1px solid #d1d5db;
+        border-radius: 0.75rem;
+        color: #111827;
+        transition: all 0.15s ease-in-out;
+        font-size: 0.875rem;
+    }
+    
+    select:focus, input[type="text"]:focus, input[type="number"]:focus, input[type="email"]:focus, input[type="tel"]:focus, input[type="date"]:focus, textarea:focus {
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+    }
+
+    /* Collapsible Cards */
+    .collapsible-card .fa-chevron-up.rotate-180 {
+        transform: rotate(180deg);
+    }
+    .collapsible-card.collapsed .collapsible-content {
+        display: none;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const formsetContainer = document.getElementById('formset-container');
+        const emptyFormTemplate = document.getElementById('empty-form-template').firstElementChild;
+        const addBtn = document.getElementById('add-item-btn');
+        const totalFormsInput = document.getElementById('id_items-TOTAL_FORMS');
+        const totalDisplay = document.getElementById('display-total');
+        const totalAmountInput = document.getElementById('id_total_amount');
+
+        // --- COLLAPSIBLE CARDS LOGIC ---
+        document.querySelectorAll('.collapsible-card .toggle-trigger').forEach(trigger => {
+            trigger.addEventListener('click', function() {
+                const card = this.closest('.collapsible-card');
+                const icon = this.querySelector('.fa-chevron-up');
+                
+                if (card.classList.contains('collapsed')) {
+                    // Expand
+                    card.classList.remove('collapsed');
+                    if (icon) icon.classList.remove('rotate-180');
+                } else {
+                    // Collapse
+                    card.classList.add('collapsed');
+                    if (icon) icon.classList.add('rotate-180');
+                }
+            });
+        });
+
+        // Add Row
+        addBtn.addEventListener('click', function() {
+            const formIdx = parseInt(totalFormsInput.value);
+            const newRow = emptyFormTemplate.cloneNode(true);
+            
+            newRow.innerHTML = newRow.innerHTML.replace(/__prefix__/g, formIdx);
+            formsetContainer.appendChild(newRow);
+            
+            // Re-select the wrapper because cloning doesn't copy the dataset state properly for our custom logic
+            // and we need to ensure it's clean for initialization
+            const newWrapper = newRow.querySelector('.searchable-select-wrapper');
+            if (newWrapper) {
+                // IMPORTANT: The key fix - delete the attribute from the DOM element itself
+                // so that when initializeSearchableSelect checks wrapper.dataset.initialized, it sees nothing.
+                delete newWrapper.dataset.initialized;
+                
+                // ALSO remove the attribute from the HTML to be safe (though dataset deletion should sync)
+                newWrapper.removeAttribute('data-initialized');
+                
+                // Reset internal elements
+                const searchInput = newWrapper.querySelector('.search-select-input');
+                const select = newWrapper.querySelector('.original-select');
+                if (searchInput) searchInput.value = '';
+                if (select) select.selectedIndex = 0;
+            }
+
+            totalFormsInput.value = formIdx + 1;
+            attachListeners(newRow);
+            
+            // Expand the card if it's collapsed when adding an item
+            const card = addBtn.closest('.collapsible-card');
+            if (card && card.classList.contains('collapsed')) {
+                card.classList.remove('collapsed');
+                const icon = card.querySelector('.toggle-trigger .fa-chevron-up');
+                if (icon) icon.classList.remove('rotate-180');
+            }
+        });
+
+        // Remove Row (Event Delegation)
+        formsetContainer.addEventListener('click', function(e) {
+            const removeBtn = e.target.closest('.remove-row-btn');
+            if (removeBtn) {
+                const row = removeBtn.closest('.item-row');
+                const deleteInput = row.querySelector('input[name$="-DELETE"]');
+                
+                if (deleteInput) {
+                    deleteInput.checked = true;
+                    row.style.display = 'none';
+                    calculateTotal();
+                } else {
+                    row.remove();
+                    calculateTotal();
+                }
+            }
+        });
+
+        function attachListeners(row) {
+            // Initialize Searchable Selects in this row
+            const searchableWrappers = row.querySelectorAll('.searchable-select-wrapper');
+            searchableWrappers.forEach(wrapper => initializeSearchableSelect(wrapper));
+
+            const inputs = row.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                input.addEventListener('input', calculateTotal);
+                input.addEventListener('change', calculateTotal);
+                if (input.name.includes('-part')) {
+                    input.addEventListener('change', function(e) {
+                         const row = e.target.closest('.item-row');
+                         const selectedOption = e.target.selectedOptions[0];
+                         if (selectedOption && selectedOption.dataset.price) {
+                             const priceInput = row.querySelector('input[name$="-unit_price"]');
+                             const descInput = row.querySelector('input[name$="-item_description"]');
+                             
+                             if (priceInput && !priceInput.value) {
+                                 priceInput.value = selectedOption.dataset.price;
+                             }
+                             if (descInput && !descInput.value) {
+                                 descInput.value = selectedOption.dataset.desc;
+                             }
+                             calculateTotal();
+                         }
+                    });
+                }
+            });
+        }
+
+        function initializeSearchableSelect(wrapper) {
+            const select = wrapper.querySelector('.original-select');
+            const searchInput = wrapper.querySelector('.search-select-input');
+            const dropdown = wrapper.querySelector('.search-select-dropdown');
+            
+            // Clean up cloned wrapper state
+            if (wrapper.dataset.initialized === 'true') {
+                 // If it's a fresh clone but has the data attribute, we might need to reset it
+                 // However, we handle this in the addRow function by deleting the attribute.
+                 // Double check here if select is hidden but we are initializing.
+                 // Actually, cloning might copy event listeners? No, cloneNode(true) copies attributes but not added listeners.
+                 // But the 'hidden' classes and HTML structure are copied.
+                 return;
+            }
+            wrapper.dataset.initialized = 'true';
+
+            // Ensure options are fresh from the select element in this specific wrapper
+            const options = Array.from(select.options).map(opt => ({
+                value: opt.value,
+                text: opt.text,
+                price: opt.dataset.price,
+                desc: opt.dataset.desc
+            }));
+            
+            function renderOptions(filterText = '') {
+                dropdown.innerHTML = '';
+                const filtered = options.filter(opt => 
+                    opt.text.toLowerCase().includes(filterText.toLowerCase())
+                );
+                
+                if (filtered.length === 0) {
+                    const noRes = document.createElement('div');
+                    noRes.className = 'px-3 py-2 text-sm text-gray-500';
+                    noRes.textContent = 'No results found';
+                    dropdown.appendChild(noRes);
+                } else {
+                    filtered.forEach(opt => {
+                        const div = document.createElement('div');
+                        div.className = 'px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer text-gray-700';
+                        div.textContent = opt.text;
+                        div.dataset.value = opt.value;
+                        
+                        if (select.value === opt.value) {
+                            div.classList.add('bg-indigo-50', 'text-indigo-700', 'font-medium');
+                        }
+                        
+                        div.addEventListener('click', () => {
+                            select.value = opt.value;
+                            // Update input text (hide if default placeholder)
+                            searchInput.value = (opt.value === '') ? '' : opt.text;
+                            dropdown.classList.add('hidden');
+                            
+                            // Trigger change event for other listeners
+                            const event = new Event('change', { bubbles: true });
+                            select.dispatchEvent(event);
+                        });
+                        
+                        dropdown.appendChild(div);
+                    });
+                }
+            }
+            
+            // Reset state for new rows (clear previous selection from template)
+            if (select.value === "" && searchInput.value !== "") {
+                searchInput.value = "";
+            }
+
+            // Set initial input value based on select state
+            const selectedOpt = select.options[select.selectedIndex];
+            if (selectedOpt && selectedOpt.value) {
+                searchInput.value = selectedOpt.text;
+            }
+
+            // Event Listeners
+            searchInput.addEventListener('focus', () => {
+                dropdown.classList.remove('hidden');
+                renderOptions(searchInput.value);
+            });
+            
+            searchInput.addEventListener('input', (e) => {
+                renderOptions(e.target.value);
+            });
+            
+            // Close when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!wrapper.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                    // Reset input if no valid selection made
+                    const currentOpt = select.options[select.selectedIndex];
+                    if (currentOpt && currentOpt.value) {
+                         // Only reset if input doesn't match the selected option text
+                         if (searchInput.value !== currentOpt.text) {
+                            searchInput.value = currentOpt.text;
+                         }
+                    } else {
+                        // If nothing selected, clear input if it doesn't match empty option
+                         const match = options.find(o => o.text === searchInput.value);
+                         if (!match && searchInput.value !== '') {
+                             searchInput.value = '';
+                         }
+                    }
+                }
+            });
+        }
+
+        function calculateTotal() {
+            let total = 0;
+            const rows = formsetContainer.querySelectorAll('.item-row');
+            
+            rows.forEach(row => {
+                if (row.style.display === 'none') return;
+                
+                const unitPriceInput = row.querySelector('input[name$="-unit_price"]');
+                const quantityInput = row.querySelector('input[name$="-quantity_offered"]');
+                const taxRateInput = row.querySelector('input[name$="-tax_rate"]');
+                const taxTypeSelect = row.querySelector('select[name$="-tax_type"]');
+                const discountRateInput = row.querySelector('input[name$="-discount_rate"]');
+                const discountTypeSelect = row.querySelector('select[name$="-discount_type"]');
+
+                if (unitPriceInput && quantityInput) {
+                    const price = parseFloat(unitPriceInput.value) || 0;
+                    const qty = parseFloat(quantityInput.value) || 0;
+                    
+                    let baseTotal = price * qty;
+                    
+                    // Apply Discount
+                    let discountAmount = 0;
+                    const discountRate = parseFloat(discountRateInput?.value) || 0;
+                    const discountType = discountTypeSelect?.value || 'percent';
+                    
+                    if (discountType === 'percent') {
+                        discountAmount = baseTotal * (discountRate / 100);
+                    } else {
+                        discountAmount = discountRate;
+                    }
+                    
+                    let afterDiscount = Math.max(0, baseTotal - discountAmount);
+                    
+                    // Apply Tax
+                    let taxAmount = 0;
+                    const taxRate = parseFloat(taxRateInput?.value) || 0;
+                    const taxType = taxTypeSelect?.value || 'percent';
+                    
+                    if (taxType === 'percent') {
+                        taxAmount = afterDiscount * (taxRate / 100);
+                    } else {
+                        taxAmount = taxRate;
+                    }
+                    
+                    total += afterDiscount + taxAmount;
+                }
+            });
+            
+            totalDisplay.textContent = total.toFixed(2);
+            if(totalAmountInput) totalAmountInput.value = total.toFixed(2);
+        }
+
+        // Initialize listeners
+        const existingRows = formsetContainer.querySelectorAll('.item-row');
+        existingRows.forEach(attachListeners);
+        calculateTotal();
+    });
+</script>
+{% endblock %}

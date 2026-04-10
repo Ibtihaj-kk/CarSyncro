@@ -1,0 +1,160 @@
+{% extends "components/base_component.html" %}
+
+{% block component_content %}
+<div class="max-w-3xl mx-auto px-4 md:px-8 py-12 md:py-16">
+    
+    <div class="text-center mb-10">
+        <h2 class="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight mb-4">
+            {{ component.headline }}
+        </h2>
+        {% if component.description %}
+        <p class="text-lg text-gray-600">
+            {{ component.description }}
+        </p>
+        {% endif %}
+    </div>
+
+    <div class="bg-white rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.1)] p-8 md:p-12 border border-gray-100">
+        <!-- Form configured to submit to the current page URL using AJAX -->
+        <form id="dynamic-form-{{ component.id }}" method="POST" class="space-y-6">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="{{ component.form_type }}">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-2">
+                    <label class="block text-sm font-bold text-gray-900 uppercase tracking-wide">First Name <span class="text-red-500">*</span></label>
+                    <input type="text" name="first_name" required class="w-full px-4 py-3 bg-gray-50 border-2 border-transparent rounded-xl focus:bg-white focus:border-black focus:ring-0 transition-colors">
+                </div>
+                <div class="space-y-2">
+                    <label class="block text-sm font-bold text-gray-900 uppercase tracking-wide">Last Name</label>
+                    <input type="text" name="last_name" class="w-full px-4 py-3 bg-gray-50 border-2 border-transparent rounded-xl focus:bg-white focus:border-black focus:ring-0 transition-colors">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-900 uppercase tracking-wide">Email Address <span class="text-red-500">*</span></label>
+                <input type="email" name="email" required class="w-full px-4 py-3 bg-gray-50 border-2 border-transparent rounded-xl focus:bg-white focus:border-black focus:ring-0 transition-colors">
+            </div>
+
+            {% if component.form_type == 'demo' %}
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-900 uppercase tracking-wide">Company Name</label>
+                <input type="text" name="company_name" class="w-full px-4 py-3 bg-gray-50 border-2 border-transparent rounded-xl focus:bg-white focus:border-black focus:ring-0 transition-colors">
+            </div>
+            {% elif component.form_type == 'inquiry' %}
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-900 uppercase tracking-wide">Inquiry Type</label>
+                <select name="inquiry_type" class="w-full px-4 py-3 bg-gray-50 border-2 border-transparent rounded-xl focus:bg-white focus:border-black focus:ring-0 transition-colors appearance-none">
+                    <option value="sales">Sales</option>
+                    <option value="support">Technical Support</option>
+                    <option value="partnership">Partnership</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            {% endif %}
+
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-900 uppercase tracking-wide">Message <span class="text-red-500">*</span></label>
+                <textarea name="message" required rows="4" class="w-full px-4 py-3 bg-gray-50 border-2 border-transparent rounded-xl focus:bg-white focus:border-black focus:ring-0 transition-colors"></textarea>
+            </div>
+
+            <div class="pt-4">
+                <button type="submit" id="submit-btn-{{ component.id }}" class="w-full bg-black text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-gray-900 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200">
+                    {{ component.submit_button_text }}
+                </button>
+            </div>
+        </form>
+
+        <!-- Success Message (Hidden by default) -->
+        <div id="success-message-{{ component.id }}" class="hidden text-center py-12">
+            <div class="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <h3 class="text-2xl font-extrabold text-gray-900 mb-2">Message Sent!</h3>
+            <p class="text-gray-600 text-lg">{{ component.success_message }}</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('dynamic-form-{{ component.id }}');
+        const successMessage = document.getElementById('success-message-{{ component.id }}');
+        const submitBtn = document.getElementById('submit-btn-{{ component.id }}');
+
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // Change button state
+                const originalText = submitBtn.innerText;
+                submitBtn.innerText = 'Sending...';
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+                const formData = new FormData(form);
+                // Also append CSRF token explicitly to formData to cover both bases
+                const csrfInput = form.querySelector('[name=csrfmiddlewaretoken]');
+                if (csrfInput) {
+                    formData.append('csrfmiddlewaretoken', csrfInput.value);
+                }
+
+                // Ensure the URL has a trailing slash. If it doesn't, Django issues a 301 redirect
+                // which strips the POST data and headers, leading to a 403 CSRF failure on the redirected GET.
+                let targetUrl = window.location.href;
+                if (!targetUrl.endsWith('/')) {
+                    targetUrl += '/';
+                }
+
+                // Explicitly send CSRF token via cookies manually as a fallback
+                function getCookie(name) {
+                    let cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        const cookies = document.cookie.split(';');
+                        for (let i = 0; i < cookies.length; i++) {
+                            const cookie = cookies[i].trim();
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                }
+                const csrftoken = getCookie('csrftoken') || (csrfInput ? csrfInput.value : '');
+
+                fetch(targetUrl, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRFToken': csrftoken,
+                        'X-CSRF-Token': csrftoken // Some custom middleware looks for this exact casing
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        form.style.display = 'none';
+                        successMessage.classList.remove('hidden');
+                    } else {
+                        alert('Something went wrong. Please try again.');
+                        submitBtn.innerText = originalText;
+                        submitBtn.disabled = false;
+                        submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred. Please try again later.');
+                    submitBtn.innerText = originalText;
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                });
+            });
+        }
+    });
+</script>
+{% endblock %}

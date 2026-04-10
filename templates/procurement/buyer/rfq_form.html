@@ -1,0 +1,330 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-50 pb-12">
+    <!-- Header -->
+    <div class="bg-white border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <nav class="flex mb-1" aria-label="Breadcrumb">
+                        <ol class="flex items-center space-x-2">
+                            <li><a href="{% url 'procurement:buyer_dashboard' %}" class="text-gray-400 hover:text-gray-500"><i class="fas fa-home"></i></a></li>
+                            <li class="text-gray-300">/</li>
+                            <li><a href="{% url 'procurement:buyer_rfq_list' %}" class="text-sm font-medium text-gray-500 hover:text-gray-700">RFQs</a></li>
+                            <li class="text-gray-300">/</li>
+                            <li class="text-sm font-medium text-gray-900" aria-current="page">Create</li>
+                        </ol>
+                    </nav>
+                    <h1 class="text-2xl font-bold text-gray-900 tracking-tight">{% if form.instance.pk %}Edit Request for Quotation{% else %}Create Request for Quotation{% endif %}</h1>
+                    <p class="mt-1 text-sm text-gray-500">Select approved requisition items and invite vendors to submit their bids.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+        <form method="post" class="space-y-8" id="rfqForm" onsubmit="return validateForm()">
+            {% csrf_token %}
+            
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Left Column: RFQ Configuration (4 cols) -->
+                <div class="lg:col-span-4 space-y-6">
+                    <!-- Basic Details Card -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">RFQ Configuration</h3>
+                        </div>
+                        <div class="p-6 space-y-5">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
+                                    {{ form.title.label }} <span class="text-red-500">*</span>
+                                </label>
+                                {{ form.title }}
+                                {% if form.title.errors %}
+                                    <p class="text-red-500 text-xs mt-1">{{ form.title.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
+                                    {{ form.closing_date.label }} <span class="text-red-500">*</span>
+                                </label>
+                                {{ form.closing_date }}
+                                {% if form.closing_date.errors %}
+                                    <p class="text-red-500 text-xs mt-1">{{ form.closing_date.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
+                                    {{ form.notes.label }}
+                                </label>
+                                {{ form.notes }}
+                                <p class="text-xs text-gray-400 mt-1">Optional instructions for vendors.</p>
+                                {% if form.notes.errors %}
+                                    <p class="text-red-500 text-xs mt-1">{{ form.notes.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+
+                    <!-- Vendor Selection Card -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col h-[500px]">
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Invite Vendors <span class="text-red-500">*</span></h3>
+                            <span class="text-xs bg-gray-200 text-gray-600 px-2 py-1 rounded-full" id="vendor-count">0 selected</span>
+                        </div>
+                        
+                        <!-- Search/Filter (Visual only for now) -->
+                        <div class="px-4 py-3 border-b border-gray-100">
+                            <div class="relative">
+                                <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <input type="text" id="vendor-search" placeholder="Search vendors..." class="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-black focus:ring-1 focus:ring-black">
+                            </div>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto p-2 space-y-1" id="vendor-list">
+                            {% for checkbox in form.invited_vendors %}
+                                <label class="flex items-center space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer group border border-transparent hover:border-gray-100 vendor-item">
+                                    <div class="flex-shrink-0">
+                                        {{ checkbox.tag }}
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-bold text-gray-900 group-hover:text-black truncate">
+                                            {{ checkbox.choice_label }}
+                                        </p>
+                                        <p class="text-xs text-gray-500 truncate">Verified Vendor</p>
+                                    </div>
+                                </label>
+                            {% empty %}
+                                <div class="p-6 text-center">
+                                    <p class="text-sm text-gray-500">No active vendors found.</p>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div id="vendor-error" class="hidden px-6 py-2 bg-red-50 border-t border-red-100">
+                            <p class="text-red-500 text-xs font-bold">Please select at least one vendor.</p>
+                        </div>
+                        {% if form.invited_vendors.errors %}
+                            <div class="px-6 py-2 bg-red-50 border-t border-red-100">
+                                <p class="text-red-500 text-xs font-bold">{{ form.invited_vendors.errors.0 }}</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Right Column: Item Selection (8 cols) -->
+                <div class="lg:col-span-8 flex flex-col h-full">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-1 flex flex-col">
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                            <div class="flex items-center space-x-3">
+                                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Select Items to Source <span class="text-red-500">*</span></h3>
+                                <span class="bg-black text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{{ pending_items.count }}</span>
+                            </div>
+                            <!-- Actions -->
+                            <div class="flex space-x-2">
+                                <a href="{% url 'procurement:buyer_pr_create' %}" class="text-xs font-medium text-gray-600 hover:text-black transition-colors">
+                                    <i class="fas fa-plus mr-1"></i> New PR
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <div id="items-error" class="hidden px-6 py-2 bg-red-50 border-b border-red-100">
+                                <p class="text-red-500 text-xs font-bold">Please select at least one item.</p>
+                            </div>
+                            <table class="w-full">
+                                <thead class="bg-gray-50 border-b border-gray-100">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left w-12">
+                                            <div class="flex items-center justify-center">
+                                                <input type="checkbox" id="select-all" class="rounded border-gray-300 text-black focus:ring-black cursor-pointer">
+                                            </div>
+                                        </th>
+                                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Item Details</th>
+                                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Quantity</th>
+                                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Required By</th>
+                                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">PR Reference</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100 bg-white">
+                                    {% for item in pending_items %}
+                                    <tr class="hover:bg-gray-50 transition-colors group">
+                                        <td class="px-6 py-4">
+                                            <div class="flex items-center justify-center">
+                                                <input type="checkbox" name="selected_items" value="{{ item.id }}" 
+                                                    class="item-checkbox rounded border-gray-300 text-black focus:ring-black cursor-pointer w-4 h-4"
+                                                    {% if item.id in selected_item_ids %}checked{% endif %}>
+                                            </div>
+                                        </td>
+                                        <td class="px-6 py-4">
+                                            <div class="flex flex-col">
+                                                {% if item.part %}
+                                                    <span class="text-sm font-bold text-gray-900 group-hover:text-black">{{ item.part.material_description }}</span>
+                                                    <span class="text-xs text-gray-500 font-mono mt-0.5">{{ item.part.parts_number }}</span>
+                                                {% else %}
+                                                    <span class="text-sm font-bold text-gray-900">{{ item.part_description }}</span>
+                                                    <span class="text-xs text-yellow-600 bg-yellow-50 px-1.5 py-0.5 rounded mt-1 w-fit">Non-Catalog</span>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td class="px-6 py-4">
+                                            <div class="flex items-center">
+                                                <span class="text-sm font-bold text-gray-900 mr-1">{{ item.quantity }}</span>
+                                                <span class="text-xs text-gray-500 uppercase">{{ item.uom }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="px-6 py-4">
+                                            <div class="flex items-center text-sm text-gray-600">
+                                                <i class="far fa-calendar-alt mr-2 text-gray-400"></i>
+                                                {{ item.requisition.required_date|date:"M d, Y" }}
+                                            </div>
+                                        </td>
+                                        <td class="px-6 py-4">
+                                            <a href="{% url 'procurement:buyer_pr_detail' item.requisition.pk %}" class="text-xs font-mono bg-gray-100 text-gray-600 px-2 py-1 rounded hover:bg-gray-200 transition-colors" target="_blank">
+                                                {{ item.requisition.pr_number }}
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="5" class="px-6 py-12 text-center">
+                                            <div class="flex flex-col items-center justify-center">
+                                                <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                                                    <i class="fas fa-box-open text-2xl text-gray-400"></i>
+                                                </div>
+                                                <h3 class="text-lg font-bold text-gray-900 mb-1">No items pending sourcing</h3>
+                                                <p class="text-sm text-gray-500 max-w-sm mx-auto mb-6">Create a new Purchase Requisition and approve it to see items here.</p>
+                                                <a href="{% url 'procurement:buyer_pr_create' %}" class="inline-flex items-center px-4 py-2 bg-black text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition-all shadow-sm">
+                                                    <i class="fas fa-plus mr-2"></i> Create Requisition
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sticky Footer Actions -->
+            <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-lg z-10">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                    <div class="text-sm text-gray-500">
+                        <span id="selected-count" class="font-bold text-black">0</span> items selected
+                    </div>
+                    <div class="flex space-x-4">
+                        <a href="{% url 'procurement:buyer_rfq_list' %}" class="px-6 py-2.5 border border-gray-300 text-gray-700 font-bold rounded-lg hover:bg-gray-50 transition-colors">
+                            Cancel
+                        </a>
+                        <button type="submit" class="px-8 py-2.5 bg-black text-white font-bold rounded-lg hover:bg-gray-800 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 flex items-center">
+                            <i class="fas fa-paper-plane mr-2"></i> {% if form.instance.pk %}Update RFQ{% else %}Publish RFQ{% endif %}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- Spacer for fixed footer -->
+            <div class="h-20"></div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Select All Logic
+        const selectAll = document.getElementById('select-all');
+        const itemCheckboxes = document.querySelectorAll('.item-checkbox');
+        const selectedCountEl = document.getElementById('selected-count');
+
+        function updateCount() {
+            const count = document.querySelectorAll('.item-checkbox:checked').length;
+            selectedCountEl.textContent = count;
+            // Clear error if items selected
+            if (count > 0) {
+                document.getElementById('items-error').classList.add('hidden');
+            }
+        }
+
+        if (selectAll) {
+            selectAll.addEventListener('change', function() {
+                itemCheckboxes.forEach(cb => {
+                    cb.checked = this.checked;
+                    // Trigger change event manually if needed, or just update UI
+                });
+                updateCount();
+            });
+        }
+
+        itemCheckboxes.forEach(cb => {
+            cb.addEventListener('change', updateCount);
+        });
+
+        // Vendor Search Logic
+        const vendorSearch = document.getElementById('vendor-search');
+        const vendorItems = document.querySelectorAll('.vendor-item');
+        const vendorCountEl = document.getElementById('vendor-count');
+
+        function updateVendorCount() {
+            const count = document.querySelectorAll('input[name="invited_vendors"]:checked').length;
+            vendorCountEl.textContent = `${count} selected`;
+            // Clear error if vendors selected
+            if (count > 0) {
+                document.getElementById('vendor-error').classList.add('hidden');
+            }
+        }
+
+        // Initialize vendor count
+        document.querySelectorAll('input[name="invited_vendors"]').forEach(cb => {
+            cb.addEventListener('change', updateVendorCount);
+        });
+
+        if (vendorSearch) {
+            vendorSearch.addEventListener('input', function(e) {
+                const term = e.target.value.toLowerCase();
+                vendorItems.forEach(item => {
+                    const text = item.innerText.toLowerCase();
+                    if (text.includes(term)) {
+                        item.classList.remove('hidden');
+                    } else {
+                        item.classList.add('hidden');
+                    }
+                });
+            });
+        }
+    });
+
+    function validateForm() {
+        let isValid = true;
+        
+        // Validate Vendors
+        const vendorCount = document.querySelectorAll('input[name="invited_vendors"]:checked').length;
+        if (vendorCount === 0) {
+            document.getElementById('vendor-error').classList.remove('hidden');
+            isValid = false;
+        } else {
+            document.getElementById('vendor-error').classList.add('hidden');
+        }
+
+        // Validate Items
+        const itemCount = document.querySelectorAll('.item-checkbox:checked').length;
+        if (itemCount === 0) {
+            document.getElementById('items-error').classList.remove('hidden');
+            isValid = false;
+        } else {
+            document.getElementById('items-error').classList.add('hidden');
+        }
+
+        if (!isValid) {
+            // Scroll to top or show toast
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        
+        return isValid;
+    }
+</script>
+{% endblock %}

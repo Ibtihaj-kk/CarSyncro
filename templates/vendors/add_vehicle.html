@@ -1,0 +1,1625 @@
+{% extends "vendors/base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+
+    /* Tab Transitions */
+    .tab-content {
+        display: none;
+        animation: fadeIn 0.3s ease-in-out;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(5px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Form Field Styles */
+    .form-group label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #4b5563;
+        margin-bottom: 0.25rem;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+    }
+
+    .form-input,
+    #add-vehicle-form input[type="text"],
+    #add-vehicle-form input[type="number"],
+    #add-vehicle-form input[type="email"],
+    #add-vehicle-form input[type="url"],
+    #add-vehicle-form input[type="date"],
+    #add-vehicle-form select,
+    #add-vehicle-form textarea {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #9ca3af;
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+        background-color: white;
+    }
+
+    .form-input:focus,
+    #add-vehicle-form input[type="text"]:focus,
+    #add-vehicle-form input[type="number"]:focus,
+    #add-vehicle-form input[type="email"]:focus,
+    #add-vehicle-form input[type="url"]:focus,
+    #add-vehicle-form input[type="date"]:focus,
+    #add-vehicle-form select:focus,
+    #add-vehicle-form textarea:focus {
+        outline: none;
+        border: 2px solid black;
+        border-color: black;
+    }
+</style>
+
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">{% if is_edit %}Edit{% else %}Create{% endif %} Vehicle Listing</h1>
+        <p class="text-gray-500 text-sm mt-1">Fill in the vehicle details below. Fields marked with * are mandatory.</p>
+    </div>
+    <div class="flex gap-3">
+        {% if is_edit %}
+        <a href="{% url 'business_partners:vendor_vehicles_list' %}" class="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 shadow-sm transition">
+            Cancel
+        </a>
+        {% else %}
+        <button type="button" onclick="setStatusAndSubmit('draft')"
+            class="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 shadow-sm transition">
+            Save as Stock
+        </button>
+        {% endif %}
+        <button type="button" onclick="setStatusAndSubmit('published')"
+            class="px-6 py-2.5 bg-black text-white font-bold rounded-lg hover:bg-gray-800 shadow-lg transition flex items-center">
+            <i class="fas fa-check mr-2"></i> {% if is_edit %}Update Listing{% else %}Publish Listing{% endif %}
+        </button>
+    </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden min-h-[600px] flex flex-col">
+    
+    <!-- Tab Navigation -->
+    <div class="border-b border-gray-200 bg-gray-50 px-6">
+        <nav class="-mb-px flex space-x-8 overflow-x-auto">
+            <button type="button" onclick="showTab('basic-info')" id="tab-btn-basic-info" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Basic Information
+            </button>
+            <button type="button" onclick="showTab('pricing-sales')" id="tab-btn-pricing-sales" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Pricing & Sales
+            </button>
+            <button type="button" onclick="showTab('inventory-logistics')" id="tab-btn-inventory-logistics" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Inventory & Logistics
+            </button>
+            <button type="button" onclick="showTab('planning-mrp')" id="tab-btn-planning-mrp" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Planning (MRP)
+            </button>
+            <button type="button" onclick="showTab('fitment-media')" id="tab-btn-fitment-media" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-blue-600 hover:text-blue-800">
+                <i class="fas fa-car mr-1"></i> Fitment & Media
+            </button>
+            
+            <button type="button" onclick="showTab('specifications')" id="tab-btn-specifications" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Identification & Coding
+            </button>
+            <button type="button" onclick="showTab('features')" id="tab-btn-features" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Engine & Specification
+            </button>
+            <button type="button" onclick="showTab('transmission-dimensions')" id="tab-btn-transmission-dimensions" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Transmission & Dimensions
+            </button>
+            <button type="button" onclick="showTab('wheels-exterior')" id="tab-btn-wheels-exterior" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Wheels & Exterior
+            </button>
+            <button type="button" onclick="showTab('interior-safety')" id="tab-btn-interior-safety" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Interior & Safety
+            </button>
+            <button type="button" onclick="showTab('performance-ev')" id="tab-btn-performance-ev" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Performance & EV
+            </button>
+            <button type="button" onclick="showTab('commercial')" id="tab-btn-commercial" class="tab-button py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Parts & Commercial
+            </button>
+        </nav>
+    </div>
+
+    <div class="p-6 md:p-8 flex-1">
+        <form id="add-vehicle-form" method="post" enctype="multipart/form-data" class="space-y-6">
+            {% csrf_token %}
+
+            <!-- Pricing & Sales Tab -->
+            <div id="pricing-sales" class="tab-content hidden">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-tag mr-2 text-gray-400"></i> Financial & Sales Data
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Buying Price</label>
+                            <input type="number" step="0.01" name="moving_average_price" id="id_moving_average_price" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Cost Price</label>
+                            <input type="number" step="0.01" name="cost_price" id="id_cost_price" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Support Value</label>
+                            <input type="number" step="0.01" name="support_value" id="id_support_value" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Selling Price (Retail) <span class="text-red-500">*</span></label>
+                            <input type="number" step="0.01" name="standard_price" id="id_standard_price" class="form-input" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Wholesale Price</label>
+                            <input type="number" step="0.01" name="price" id="id_price" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Currency <span class="text-red-500">*</span></label>
+                            <select name="original_currency" id="id_original_currency" class="form-input" required>
+                                <option value="{{ preferred_currency }}">{{ preferred_currency }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Quantity Available</label>
+                            <input type="number" name="quantity" id="id_quantity" value="1" class="form-input">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-gray-100">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Valuation Class</label>
+                            <input type="text" name="valuation_class" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Sales Organization</label>
+                            <input type="text" name="sales_organization" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Distribution Channel</label>
+                            <input type="text" name="distribution_channel" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Tax Classification</label>
+                            <input type="text" name="tax_classification_material" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Item Category Group</label>
+                            <input type="text" name="item_category_group" class="form-input">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inventory & Logistics Tab -->
+            <div id="inventory-logistics" class="tab-content hidden">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-truck mr-2 text-gray-400"></i> Inventory & Shipping Specs
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Plant/Branch</label>
+                            <select name="plant" class="form-input">
+                                <option value="">Select Plant</option>
+                                {% for p in plants %}
+                                <option value="{{ p.id }}">{{ p.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Warehouse No.</label>
+                            <select name="warehouse_number" class="form-input">
+                                <option value="">Select Warehouse</option>
+                                {% for s in storage_locations %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Storage Bin/Lot</label>
+                            <select name="storage_bin" class="form-input">
+                                <option value="">Select Storage Bin</option>
+                                {% for s in storage_locations %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Gross Weight</label>
+                            <input type="number" step="0.01" name="gross_weight" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Net Weight</label>
+                            <input type="number" step="0.01" name="net_weight" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Warranty Period</label>
+                            <input type="text" name="warranty_period" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Transportation Grp</label>
+                            <input type="text" name="transportation_group" class="form-input">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Planning (MRP) Tab -->
+            <div id="planning-mrp" class="tab-content hidden">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-calendar-alt mr-2 text-gray-400"></i> Material Requirements Planning
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Low Stock Alert Threshold</label>
+                            <input type="number" name="inventory_threshold" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">MRP Type</label>
+                            <input type="text" name="mrp_type" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">MRP Controller</label>
+                            <input type="text" name="mrp_controller" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Procurement Type</label>
+                            <select id="procurement_type" name="procurement_type" class="form-input">
+                                <option value="">Select Type</option>
+                                <option value="F">In-house production</option>
+                                <option value="E">External procurement</option>
+                                <option value="B">Both</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Planned Delivery Time (Days)</label>
+                            <input type="number" name="planned_delivery_time_days" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Availability Check</label>
+                            <input type="text" name="availability_check" class="form-input">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fitment & Media Tab -->
+            <div id="fitment-media" class="tab-content hidden">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-images mr-2 text-gray-400"></i> Media & Fitment
+                    </h3>
+                    
+                    <div class="mb-8">
+                        <label class="block text-sm font-bold text-gray-700 mb-2 uppercase">Vehicle Images</label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:bg-gray-50 transition cursor-pointer">
+                            <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                            <p class="text-sm font-medium text-gray-900">Click to upload or drag and drop</p>
+                            <p class="text-xs text-gray-500">SVG, PNG, JPG or GIF</p>
+                        </div>
+                        <div class="mt-2">
+                            <input type="file" name="image" class="form-input" accept="image/*">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Video URL</label>
+                        <input type="url" name="video_url" class="form-input" placeholder="https://youtube.com/...">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tab 1: Basic Information -->
+            <div id="basic-info" class="tab-content hidden">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-info-circle mr-2 text-gray-400"></i> Vehicle Information
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="md:col-span-2 form-group">
+                            <label for="name">Vehicle Title/Name *</label>
+                            <input type="text" id="name" name="name" value="{{ vehicle.name|default:'' }}" class="form-input" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="brand">Make *</label>
+                            <select id="brand" name="brand" class="form-input" required>
+                                <option value="">Select Make</option>
+                                {% for make in vehicle_makes %}
+                                <option value="{{ make.id }}" {% if vehicle.brand.id == make.id %}selected{% endif %}>{{ make.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="model">Model *</label>
+                            <select id="model" name="model" class="form-input" required>
+                                <option value="">Select Model</option>
+                                {% for model_name in catalog_master_options.models %}
+                                <option value="{{ model_name }}">{{ model_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="trim">Trim / Grade</label>
+                            <select id="trim" name="trim" class="form-input">
+                                <option value="">Select Trim</option>
+                                {% for trim_value in catalog_master_options.trims %}
+                                <option value="{{ trim_value }}">{{ trim_value }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="year">Model Year (MY) *</label>
+                            <select id="year" name="year" class="form-input" required>
+                                <option value="">Select Year</option>
+                                {% for year_value in catalog_master_options.years %}
+                                <option value="{{ year_value }}">{{ year_value }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="vehicle_type">Vehicle Type</label>
+                            <select id="vehicle_type" name="vehicle_type" class="form-input">
+                                <option value="">Select Vehicle Type</option>
+                                {% for vehicle_type_value in catalog_master_options.vehicle_types %}
+                                <option value="{{ vehicle_type_value }}">{{ vehicle_type_value }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="vehicle_category">Vehicle Category</label>
+                            <select id="vehicle_category" name="vehicle_category" class="form-input">
+                                <option value="">Select Category</option>
+                                {% for category_name in catalog_master_options.categories %}
+                                <option value="{{ category_name }}">{{ category_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="body_style">Body Style</label>
+                            <select id="body_style" name="body_style" class="form-input">
+                                <option value="">Select Body Style</option>
+                                <option value="Sedan">Sedan</option>
+                                <option value="SUV">SUV</option>
+                                <option value="Hatchback">Hatchback</option>
+                                <option value="Coupe">Coupe</option>
+                                <option value="Convertible">Convertible</option>
+                                <option value="Wagon">Wagon</option>
+                                <option value="Van">Van</option>
+                                <option value="Truck">Truck</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="body_type">Body Type</label>
+                            <input type="text" id="body_type" name="body_type" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="doors">Doors</label>
+                            <select id="doors" name="doors" class="form-input">
+                                <option value="">Select Doors</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="current_mileage">Current Millage</label>
+                            <input type="number" id="current_mileage" name="current_mileage" value="{{ vehicle.current_mileage|default:'' }}" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="vin_number">VIN Number *</label>
+                            <input type="text" id="vin_number" name="vin_number" value="{{ vehicle.vin_number|default:'' }}" class="form-input" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sku">SKU *</label>
+                            <input type="text" id="sku" name="sku" value="{{ vehicle.sku|default:'' }}" class="form-input" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="primary_status">Primary Status</label>
+                            <select id="primary_status" name="primary_status" class="form-input">
+                                <option value="">Select Primary Status</option>
+                                <option value="vehicle_created">Vehicle Created</option>
+                                <option value="vehicle_ordered">Vehicle Ordered</option>
+                                <option value="in_transit">In Transit</option>
+                                <option value="local_costing">Local Costing</option>
+                                <option value="vehicle_recieved">Vehicle Recieved</option>
+                                <option value="local_transfer_request">Local Transfer Request</option>
+                                <option value="local_transfer_issue">Local Transfer Issue</option>
+                                <option value="local_transfer_recieved">Local Transfer Recieved</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="secondary_status">Secondary Status</label>
+                            <select id="secondary_status" name="secondary_status" class="form-input">
+                                <option value="">Select Secondary Status</option>
+                                <option value="stop_sell">Stop Sell</option>
+                                <option value="scratch">Scratch</option>
+                                <option value="unavailable">Unavailable</option>
+                                <option value="quotation_created">Quotation Created</option>
+                                <option value="reserved">Reserved</option>
+                                <option value="order_created">Order Created</option>
+                                <option value="goods_issued">Goods Issued</option>
+                                <option value="invoiced">Invoiced</option>
+                                <option value="deleted">Deleted</option>
+                                <option value="reserved_for_fleet">Reserved for Fleet</option>
+                                <option value="reserved_quotation_created">Reserved + Quotation Created</option>
+                                <option value="demo">Demo</option>
+                                <option value="lease">Lease</option>
+                                <option value="courtesy">Courtesy</option>
+                                <option value="company_vehicle">Company Vehicle</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="availability_status">Availability Status</label>
+                            <select id="availability_status" name="availability_status" class="form-input">
+                                <option value="">Select Availability Status</option>
+                                <option value="pipeline">Pipeline</option>
+                                <option value="in_transit">In Transit</option>
+                                <option value="local_costing_recieving">Local Costing/recieving</option>
+                                <option value="stock">Stock</option>
+                                <option value="pending_for_invoice">Pending for Invoice</option>
+                                <option value="sold">Sold</option>
+                                <option value="deleted">Deleted</option>
+                                <option value="asset">Asset</option>
+                                <option value="customer_vehicle">Customer Vehicle</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="brand_code">Brand Code</label>
+                            <input type="text" id="brand_code" name="brand_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="family_series">Family / Series</label>
+                            <input type="text" id="family_series" name="family_series" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="model_variant">Model Variant</label>
+                            <input type="text" id="model_variant" name="model_variant" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="model_description">Model Description</label>
+                            <input type="text" id="model_description" name="model_description" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="sub_trim">Sub-Trim</label>
+                            <input type="text" id="sub_trim" name="sub_trim" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="launch_year">Launch Year</label>
+                            <input type="number" id="launch_year" name="launch_year" class="form-input" min="1900">
+                        </div>
+                        <div class="form-group">
+                            <label for="discontinued_year">Discontinued Year</label>
+                            <input type="number" id="discontinued_year" name="discontinued_year" class="form-input" min="1900">
+                        </div>
+                        <div class="form-group">
+                            <label for="country_region">Country / Region</label>
+                            <select id="country_region" name="country_region" class="form-input">
+                                <option value="">Select Country</option>
+                                <option value="AE">United Arab Emirates</option>
+                                <option value="SA">Saudi Arabia</option>
+                                <option value="QA">Qatar</option>
+                                <option value="OM">Oman</option>
+                                <option value="BH">Bahrain</option>
+                                <option value="PK">Pakistan</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="city_region">City</label>
+                            <select id="city_region" name="city_region" class="form-input">
+                                <option value="">Select City</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="market_spec">Market Specification</label>
+                            <select id="market_spec" name="market_spec" class="form-input">
+                                <option value="">Select Market Spec</option>
+                                <option value="GCC">GCC</option>
+                                <option value="USDM">USDM</option>
+                                <option value="EUDM">EUDM</option>
+                                <option value="JDM">JDM</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2 form-group">
+                            <label for="material_description">Description (Eng) *</label>
+                            <textarea id="material_description" name="material_description" rows="3" class="form-input" required>{{ vehicle.material_description|default:'' }}</textarea>
+                        </div>
+                        <div class="md:col-span-2 form-group">
+                            <label for="material_description_ar">Description (Arabic)</label>
+                            <textarea id="material_description_ar" name="material_description_ar" rows="3" class="form-input">{{ vehicle.material_description_ar|default:'' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Specifications -->
+            <div id="specifications" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-barcode mr-2 text-gray-400"></i> Vehicle Identification & Coding
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="vin_prefix_wmi">VIN Prefix (WMI)</label>
+                            <input type="text" id="vin_prefix_wmi" name="vin_prefix_wmi" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="full_vin_pattern">Full VIN Pattern</label>
+                            <input type="text" id="full_vin_pattern" name="full_vin_pattern" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="oem_model_code">OEM Model Code</label>
+                            <input type="text" id="oem_model_code" name="oem_model_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="oem_sales_code">OEM Sales Code</label>
+                            <input type="text" id="oem_sales_code" name="oem_sales_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="oem_option_code">OEM Option Code</label>
+                            <input type="text" id="oem_option_code" name="oem_option_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="engine_code">Engine Code</label>
+                            <input type="text" id="engine_code" name="engine_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="transmission_code">Transmission Code</label>
+                            <input type="text" id="transmission_code" name="transmission_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="chassis_code">Chassis Code</label>
+                            <input type="text" id="chassis_code" name="chassis_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="platform_code">Platform Code</label>
+                            <input type="text" id="platform_code" name="platform_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="generation_code">Generation Code</label>
+                            <input type="text" id="generation_code" name="generation_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="grade_code">Grade Code</label>
+                            <input type="text" id="grade_code" name="grade_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="configuration_code">Configuration Code</label>
+                            <input type="text" id="configuration_code" name="configuration_code" class="form-input">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Engine & Specification -->
+            <div id="features" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-cogs mr-2 text-gray-400"></i> Engine & Specification
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="engine_type">Engine Type</label>
+                            <select id="engine_type" name="engine_type" class="form-input">
+                                <option value="">Select Engine Type</option>
+                                {% for engine_value in catalog_master_options.engines %}
+                                <option value="{{ engine_value }}">{{ engine_value }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="engine_code_spec">Engine Code</label>
+                            <input type="text" id="engine_code_spec" name="engine_code_spec" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="displacement">Displacement (CC)</label>
+                            <input type="number" id="displacement" name="displacement" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="cylinders">Cylinders</label>
+                            <input type="number" id="cylinders" name="cylinders" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="induction_type">Induction Type</label>
+                            <select id="induction_type" name="induction_type" class="form-input">
+                                <option value="">Select Induction Type</option>
+                                <option value="NA">Naturally Aspirated</option>
+                                <option value="Turbo">Turbocharged</option>
+                                <option value="Supercharged">Supercharged</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="fuel_type">Fuel Type</label>
+                            <select id="fuel_type" name="fuel_type" class="form-input">
+                                <option value="">Select Fuel Type</option>
+                                <option value="Petrol 91">Petrol 91</option>
+                                <option value="Petrol 95">Petrol 95</option>
+                                <option value="Diesel">Diesel</option>
+                                <option value="Hybrid">Hybrid</option>
+                                <option value="EV">EV</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="fuel_delivery">Fuel Delivery</label>
+                            <select id="fuel_delivery" name="fuel_delivery" class="form-input">
+                                <option value="">Select Fuel Delivery</option>
+                                <option value="MPI">MPI</option>
+                                <option value="GDI">GDI</option>
+                                <option value="Carburetor">Carburetor</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="horsepower">Horsepower</label>
+                            <input type="number" id="horsepower" name="horsepower" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="torque">Torque (Nm)</label>
+                            <input type="number" id="torque" name="torque" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="compression_ratio">Compression Ratio</label>
+                            <input type="text" id="compression_ratio" name="compression_ratio" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="engine_layout">Engine Layout</label>
+                            <select id="engine_layout" name="engine_layout" class="form-input">
+                                <option value="">Select Engine Layout</option>
+                                <option value="Inline">Inline</option>
+                                <option value="V">V-Type</option>
+                                <option value="Boxer">Boxer</option>
+                                <option value="Rotary">Rotary</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="engine_family">Engine Family</label>
+                            <input type="text" id="engine_family" name="engine_family" class="form-input" placeholder="e.g. GM Ecotec, Toyota TNGA">
+                        </div>
+                        <div class="form-group">
+                            <label for="emission_standard_spec">Emission Standard</label>
+                            <select id="emission_standard_spec" name="emission_standard_spec" class="form-input">
+                                <option value="">Select Emission Standard</option>
+                                <option value="Euro 4">Euro 4</option>
+                                <option value="Euro 5">Euro 5</option>
+                                <option value="Euro 6">Euro 6</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: Transmission & Dimensions -->
+            <div id="transmission-dimensions" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm mb-6">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-cogs mr-2 text-gray-400"></i> Transmission & Drive Train
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="transmission_type">Transmission Type</label>
+                            <select id="transmission_type" name="transmission_type" class="form-input">
+                                <option value="">Select Type</option>
+                                <option value="AT">Automatic (AT)</option>
+                                <option value="MT">Manual (MT)</option>
+                                <option value="CVT">CVT</option>
+                                <option value="DCT">Dual Clutch (DCT)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="transmission_speeds">Transmission Speeds</label>
+                            <input type="number" id="transmission_speeds" name="transmission_speeds" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="transmission_code_td">Transmission Code</label>
+                            <input type="text" id="transmission_code_td" name="transmission_code_td" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="drivetrain_td">Drivetrain</label>
+                            <select id="drivetrain_td" name="drivetrain_td" class="form-input">
+                                <option value="">Select Drivetrain</option>
+                                <option value="FWD">FWD</option>
+                                <option value="RWD">RWD</option>
+                                <option value="AWD">AWD</option>
+                                <option value="4WD">4WD</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="differential_type">Differential Type</label>
+                            <input type="text" id="differential_type" name="differential_type" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="gear_ratios">Gear Ratios (Optional)</label>
+                            <input type="text" id="gear_ratios" name="gear_ratios" class="form-input">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-ruler-combined mr-2 text-gray-400"></i> Dimensions & Weight
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="wheelbase">Wheelbase</label>
+                            <input type="number" id="wheelbase" name="wheelbase" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="vehicle_length">Vehicle Length</label>
+                            <input type="number" id="vehicle_length" name="vehicle_length" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="width">Width</label>
+                            <input type="number" id="width" name="width" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="height">Height</label>
+                            <input type="number" id="height" name="height" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="ground_clearance">Ground Clearance</label>
+                            <input type="number" id="ground_clearance" name="ground_clearance" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="curb_weight">Curb Weight</label>
+                            <input type="number" id="curb_weight" name="curb_weight" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="gvw">Gross Vehicle Weight (GVW)</label>
+                            <input type="number" id="gvw" name="gvw" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="boot_capacity">Boot Capacity</label>
+                            <input type="number" id="boot_capacity" name="boot_capacity" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="fuel_tank_capacity">Fuel Tank Capacity</label>
+                            <input type="number" id="fuel_tank_capacity" name="fuel_tank_capacity" class="form-input">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 5: Wheels & Exterior -->
+            <div id="wheels-exterior" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm mb-6">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-circle-notch mr-2 text-gray-400"></i> Wheels, Tyres & Brakes
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="wheel_size">Wheel Size (inches)</label>
+                            <input type="number" id="wheel_size" name="wheel_size" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="tyre_size">Tyre Size</label>
+                            <input type="text" id="tyre_size" name="tyre_size" class="form-input" placeholder="e.g. 225/45 R18">
+                        </div>
+                        <div class="form-group">
+                            <label for="tyre_type">Tyre Type</label>
+                            <input type="text" id="tyre_type" name="tyre_type" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="rim_material">Rim Material</label>
+                            <select id="rim_material" name="rim_material" class="form-input">
+                                <option value="">Select Material</option>
+                                <option value="Steel">Steel</option>
+                                <option value="Alloy">Alloy</option>
+                                <option value="Carbon Fiber">Carbon Fiber</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="front_brake_type">Front Brake Type</label>
+                            <input type="text" id="front_brake_type" name="front_brake_type" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="rear_brake_type">Rear Brake Type</label>
+                            <input type="text" id="rear_brake_type" name="rear_brake_type" class="form-input">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-car-side mr-2 text-gray-400"></i> Exterior Specification
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="exterior_colors">Exterior Color Options</label>
+                            <input type="text" id="exterior_colors" name="exterior_colors" class="form-input" placeholder="Comma separated">
+                        </div>
+                        <div class="form-group">
+                            <label for="headlamp_type">Headlamp Type</label>
+                            <select id="headlamp_type" name="headlamp_type" class="form-input">
+                                <option value="">Select Type</option>
+                                <option value="Halogen">Halogen</option>
+                                <option value="LED">LED</option>
+                                <option value="Xenon">Xenon/HID</option>
+                                <option value="Laser">Laser</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="fog_lights">Fog Lights</label>
+                            <select id="fog_lights" name="fog_lights" class="form-input">
+                                <option value="">Select Option</option>
+                                <option value="Front">Front Only</option>
+                                <option value="Rear">Rear Only</option>
+                                <option value="Both">Front & Rear</option>
+                                <option value="None">None</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="sunroof_type">Sunroof Type</label>
+                            <input type="text" id="sunroof_type" name="sunroof_type" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="mirror_type">Mirror Type</label>
+                            <select id="mirror_type" name="mirror_type" class="form-input">
+                                <option value="">Select Type</option>
+                                <option value="Manual">Manual</option>
+                                <option value="Power">Power</option>
+                                <option value="Heated">Heated & Power</option>
+                                <option value="Power Folding">Power Folding</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="door_handles">Door Handles</label>
+                            <select id="door_handles" name="door_handles" class="form-input">
+                                <option value="">Select Style</option>
+                                <option value="Body Color">Body Color</option>
+                                <option value="Chrome">Chrome</option>
+                                <option value="Black">Black</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 6: Interior & Safety -->
+            <div id="interior-safety" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm mb-6">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-couch mr-2 text-gray-400"></i> Interior Specifications
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="interior_colors">Interior Color Options</label>
+                            <input type="text" id="interior_colors" name="interior_colors" class="form-input" placeholder="Comma separated">
+                        </div>
+                        <div class="form-group">
+                            <label for="seat_material">Seat Material</label>
+                            <select id="seat_material" name="seat_material" class="form-input">
+                                <option value="">Select Material</option>
+                                <option value="Fabric">Fabric</option>
+                                <option value="Leather">Leather</option>
+                                <option value="Alcantara">Alcantara</option>
+                                <option value="Vinyl">Vinyl</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="infotainment_system">Infotainment System Type</label>
+                            <input type="text" id="infotainment_system" name="infotainment_system" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="audio_system">Audio System</label>
+                            <input type="text" id="audio_system" name="audio_system" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="navigation_availability">Navigation Availability</label>
+                            <select id="navigation_availability" name="navigation_availability" class="form-input">
+                                <option value="">Select Option</option>
+                                <option value="Standard">Standard</option>
+                                <option value="Optional">Optional</option>
+                                <option value="Not Available">Not Available</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="ac_type">A/C Type</label>
+                            <select id="ac_type" name="ac_type" class="form-input">
+                                <option value="">Select Type</option>
+                                <option value="Manual">Manual</option>
+                                <option value="Auto">Automatic</option>
+                                <option value="Dual Zone">Dual Zone</option>
+                                <option value="Rear AC">With Rear AC</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="seat_configuration">Seat Configuration</label>
+                            <select id="seat_configuration" name="seat_configuration" class="form-input">
+                                <option value="">Select Configuration</option>
+                                <option value="2">2 Seater</option>
+                                <option value="4">4 Seater</option>
+                                <option value="5">5 Seater</option>
+                                <option value="7">7 Seater</option>
+                                <option value="8">8 Seater</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-shield-alt mr-2 text-gray-400"></i> Safety & Features
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="airbags_count">Airbags Count</label>
+                            <input type="number" id="airbags_count" name="airbags_count" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="ABS" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">ABS (Anti-lock Braking System)</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="EBD" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">EBD (Electronic Brakeforce Distribution)</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="ESC" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">ESC (Electronic Stability Control)</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="Traction Control" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">Traction Control</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="cruise_control">Cruise Control</label>
+                            <select id="cruise_control" name="cruise_control" class="form-input">
+                                <option value="">Select Type</option>
+                                <option value="Standard">Standard</option>
+                                <option value="Adaptive">Adaptive (ACC)</option>
+                                <option value="None">None</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="parking_sensors">Parking Sensors</label>
+                            <select id="parking_sensors" name="parking_sensors" class="form-input">
+                                <option value="">Select Option</option>
+                                <option value="Rear">Rear Only</option>
+                                <option value="Front & Rear">Front & Rear</option>
+                                <option value="None">None</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="rear_camera">Rear Camera</label>
+                            <select id="rear_camera" name="rear_camera" class="form-input">
+                                <option value="">Select Option</option>
+                                <option value="Standard">Standard</option>
+                                <option value="360 View">360 Degree View</option>
+                                <option value="None">None</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="ADAS" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">Drive Assist Features (ADAS)</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="Blind Spot Monitor" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">Blind Spot Monitor</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="flex items-center mt-6">
+                                <input type="checkbox" name="safety_features" value="Lane Assist" class="mr-2 h-5 w-5 text-black rounded border-gray-300 focus:ring-black">
+                                <span class="text-sm font-medium text-gray-700">Lane Assist</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 7: Performance & EV -->
+            <div id="performance-ev" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm mb-6">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-tachometer-alt mr-2 text-gray-400"></i> Fuel & Performance
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="fuel_economy">Fuel Economy (City/Highway)</label>
+                            <input type="text" id="fuel_economy" name="fuel_economy" class="form-input" placeholder="e.g. 10/12 km/L">
+                        </div>
+                        <div class="form-group">
+                            <label for="fuel_tank_capacity_perf">Fuel Tank Capacity</label>
+                            <input type="number" id="fuel_tank_capacity_perf" name="fuel_tank_capacity_perf" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="range_fuel">Range (km)</label>
+                            <input type="number" id="range_fuel" name="range_fuel" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="top_speed">Top Speed (km/h)</label>
+                            <input type="number" id="top_speed" name="top_speed" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="acceleration">0–100 Acceleration Time (sec)</label>
+                            <input type="number" id="acceleration" name="acceleration" class="form-input" step="0.1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-charging-station mr-2 text-gray-400"></i> Electrical & EV (For Electric Vehicles)
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="battery_capacity">Battery Capacity (kWh)</label>
+                            <input type="number" id="battery_capacity" name="battery_capacity" class="form-input" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="motor_power">Motor Power (kW)</label>
+                            <input type="number" id="motor_power" name="motor_power" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="motor_torque">Motor Torque (Nm)</label>
+                            <input type="number" id="motor_torque" name="motor_torque" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="drive_motor_type">Drive Motor Type</label>
+                            <input type="text" id="drive_motor_type" name="drive_motor_type" class="form-input" placeholder="e.g. PMSM">
+                        </div>
+                        <div class="form-group">
+                            <label for="charger_type">Charger Type (AC/DC)</label>
+                            <input type="text" id="charger_type" name="charger_type" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="range_ev">EV Range (km)</label>
+                            <input type="number" id="range_ev" name="range_ev" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="charging_time">Charging Time (AC/DC)</label>
+                            <input type="text" id="charging_time" name="charging_time" class="form-input" placeholder="e.g. 8h AC / 30m DC">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 8: Parts & Commercial -->
+            <div id="commercial" class="tab-content">
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm mb-6">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-tools mr-2 text-gray-400"></i> Parts Catalog & Fitment Mapping
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="part_number">Part Number</label>
+                            <input type="text" id="part_number" name="part_number" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="alternate_part_numbers">Alternate Part Numbers</label>
+                            <input type="text" id="alternate_part_numbers" name="alternate_part_numbers" class="form-input" placeholder="Comma separated">
+                        </div>
+                        <div class="form-group">
+                            <label for="oem_part_number">OEM Part Number</label>
+                            <input type="text" id="oem_part_number" name="oem_part_number" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="supplier_manufacturer">Supplier / Manufacturer</label>
+                            <input type="text" id="supplier_manufacturer" name="supplier_manufacturer" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="compatible_model">Compatible Model</label>
+                            <input type="text" id="compatible_model" name="compatible_model" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="compatible_model_year">Compatible Model Year</label>
+                            <input type="text" id="compatible_model_year" name="compatible_model_year" class="form-input" placeholder="e.g. 2020-2024">
+                        </div>
+                        <div class="form-group">
+                            <label for="compatible_trim">Compatible Trim</label>
+                            <input type="text" id="compatible_trim" name="compatible_trim" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="fitment_notes">Fitment Notes</label>
+                            <input type="text" id="fitment_notes" name="fitment_notes" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="position">Position</label>
+                            <select id="position" name="position" class="form-input">
+                                <option value="">Select Position</option>
+                                <option value="Front">Front</option>
+                                <option value="Rear">Rear</option>
+                                <option value="Left">Left</option>
+                                <option value="Right">Right</option>
+                                <option value="Centre">Centre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="part_group">Group</label>
+                            <select id="part_group" name="part_group" class="form-input">
+                                <option value="">Select Group</option>
+                                <option value="Engine">Engine</option>
+                                <option value="Suspension">Suspension</option>
+                                <option value="Brake">Brake</option>
+                                <option value="Body">Body</option>
+                                <option value="Electrical">Electrical</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="subgroup">Subgroup</label>
+                            <input type="text" id="subgroup" name="subgroup" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="supersession_parts">Supersession Parts</label>
+                            <input type="text" id="supersession_parts" name="supersession_parts" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="lifecycle_status">Lifecycle Status</label>
+                            <select id="lifecycle_status" name="lifecycle_status" class="form-input">
+                                <option value="">Select Status</option>
+                                <option value="Active">Active</option>
+                                <option value="Obsolete">Obsolete</option>
+                                <option value="Discontinued">Discontinued</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                        <i class="fas fa-file-invoice-dollar mr-2 text-gray-400"></i> Commercial Data
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-group">
+                            <label for="msrp">MSRP</label>
+                            <input type="number" id="msrp" name="msrp" class="form-input" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label for="dealer_price">Dealer Price</label>
+                            <input type="number" id="dealer_price" name="dealer_price" class="form-input" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label for="cost_price">Cost Price</label>
+                            <input type="number" id="cost_price" name="cost_price" class="form-input" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label for="currency_comm">Currency</label>
+                            <select id="currency_comm" name="currency_comm" class="form-input">
+                                <option value="{{ preferred_currency }}">{{ preferred_currency }}</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="warranty">Warranty (Years/KM)</label>
+                            <input type="text" id="warranty" name="warranty" class="form-input" placeholder="e.g. 3 Years / 100k KM">
+                        </div>
+                        <div class="form-group">
+                            <label for="freight_charges">Freight Charges</label>
+                            <input type="number" id="freight_charges" name="freight_charges" class="form-input" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label for="hs_code">HS Code</label>
+                            <input type="text" id="hs_code" name="hs_code" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="tax_percentage">Tax Percentage (%)</label>
+                            <input type="number" id="tax_percentage" name="tax_percentage" class="form-input" step="0.01">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+{{ vehicle_prefill|json_script:"vehicle-prefill-data" }}
+{{ catalog_master_options|json_script:"catalog-master-options-data" }}
+
+<script>
+    function populateEditFieldsFromPrefill() {
+        const prefillScript = document.getElementById('vehicle-prefill-data');
+        if (!prefillScript) return;
+
+        let prefill = {};
+        try {
+            prefill = JSON.parse(prefillScript.textContent || '{}');
+        } catch (e) {
+            prefill = {};
+        }
+
+        if (!prefill || typeof prefill !== 'object') return;
+
+        Object.entries(prefill).forEach(([name, value]) => {
+            if (value === null || typeof value === 'undefined') return;
+            const fields = document.querySelectorAll(`[name="${name}"]`);
+            if (!fields.length) return;
+
+            fields.forEach((field) => {
+                if (field.type === 'checkbox') {
+                    if (Array.isArray(value)) {
+                        field.checked = value.map(String).includes(String(field.value));
+                    } else {
+                        field.checked = String(value) === String(field.value) || value === true;
+                    }
+                    return;
+                }
+
+                if (field.type === 'radio') {
+                    field.checked = String(value) === String(field.value);
+                    return;
+                }
+
+                if (field.tagName === 'SELECT' && field.multiple && Array.isArray(value)) {
+                    Array.from(field.options).forEach((opt) => {
+                        opt.selected = value.map(String).includes(String(opt.value));
+                    });
+                    return;
+                }
+
+                field.value = value;
+            });
+        });
+    }
+
+    function autoGenerateSkuIfEmpty() {
+        const skuInput = document.getElementById('sku');
+        if (!skuInput || skuInput.value.trim()) return;
+
+        const brandSelect = document.getElementById('brand');
+        const modelInput = document.getElementById('model');
+        const vinInput = document.getElementById('vin_number');
+
+        const brandText = brandSelect && brandSelect.selectedOptions.length ? brandSelect.selectedOptions[0].text : 'GEN';
+        const modelText = modelInput ? modelInput.value : 'MOD';
+        const vinText = vinInput ? vinInput.value : '';
+
+        const clean = (value, fallback) => {
+            const normalized = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            return (normalized || fallback).slice(0, 4);
+        };
+
+        const brandToken = clean(brandText, 'GEN');
+        const modelToken = clean(modelText, 'MOD');
+        const vinToken = clean(vinText, '0000').slice(-4);
+        const now = new Date();
+        const dateToken = `${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        skuInput.value = `${brandToken}-${modelToken}-${dateToken}-${vinToken}`;
+    }
+
+    function initializeCatalogDependentDropdowns() {
+        const optionsScript = document.getElementById('catalog-master-options-data');
+        const prefillScript = document.getElementById('vehicle-prefill-data');
+        const brandSelect = document.getElementById('brand');
+        const modelSelect = document.getElementById('model');
+        const yearSelect = document.getElementById('year');
+        const trimSelect = document.getElementById('trim');
+        const engineSelect = document.getElementById('engine_type');
+        if (!optionsScript || !brandSelect || !modelSelect || !yearSelect || !trimSelect || !engineSelect) return;
+
+        let optionsData = {};
+        let prefill = {};
+        try {
+            optionsData = JSON.parse(optionsScript.textContent || '{}');
+        } catch (e) {
+            optionsData = {};
+        }
+        try {
+            prefill = prefillScript ? JSON.parse(prefillScript.textContent || '{}') : {};
+        } catch (e) {
+            prefill = {};
+        }
+
+        const modelByMake = optionsData.model_by_make || {};
+        const modelDetails = optionsData.model_details || {};
+
+        const getCaseInsensitiveValue = (obj, key) => {
+            if (!key) return null;
+            const target = String(key).trim().toLowerCase();
+            const matchKey = Object.keys(obj).find((k) => String(k).trim().toLowerCase() === target);
+            return matchKey ? obj[matchKey] : null;
+        };
+
+        const refillSelect = (selectElement, values, placeholder, selectedValue) => {
+            const selectedNormalized = String(selectedValue || '').trim().toLowerCase();
+            selectElement.innerHTML = '';
+            const placeholderOpt = document.createElement('option');
+            placeholderOpt.value = '';
+            placeholderOpt.textContent = placeholder;
+            selectElement.appendChild(placeholderOpt);
+
+            (values || []).forEach((value) => {
+                const text = String(value || '').trim();
+                if (!text) return;
+                const option = document.createElement('option');
+                option.value = text;
+                option.textContent = text;
+                if (selectedNormalized && selectedNormalized === text.toLowerCase()) {
+                    option.selected = true;
+                }
+                selectElement.appendChild(option);
+            });
+        };
+
+        const updateModelOptions = (selectedModel = '') => {
+            const selectedMakeText = brandSelect.selectedOptions.length ? brandSelect.selectedOptions[0].text : '';
+            const modelsForMake = getCaseInsensitiveValue(modelByMake, selectedMakeText) || [];
+            refillSelect(modelSelect, modelsForMake, 'Select Model', selectedModel);
+        };
+
+        const updateModelDependentOptions = (selectedYear = '', selectedTrim = '', selectedEngine = '') => {
+            const selectedModel = modelSelect.value;
+            const detail = getCaseInsensitiveValue(modelDetails, selectedModel) || { years: [], trims: [], engines: [] };
+            refillSelect(yearSelect, detail.years || [], 'Select Year', selectedYear);
+            refillSelect(trimSelect, detail.trims || [], 'Select Trim', selectedTrim);
+            refillSelect(engineSelect, detail.engines || [], 'Select Engine Type', selectedEngine);
+        };
+
+        const initialModel = modelSelect.value || prefill.model || '';
+        const initialYear = yearSelect.value || prefill.year || '';
+        const initialTrim = trimSelect.value || prefill.trim || '';
+        const initialEngine = engineSelect.value || prefill.engine_type || '';
+
+        updateModelOptions(initialModel);
+        updateModelDependentOptions(initialYear, initialTrim, initialEngine);
+
+        brandSelect.addEventListener('change', function() {
+            updateModelOptions('');
+            updateModelDependentOptions('', '', '');
+            autoGenerateSkuIfEmpty();
+        });
+
+        modelSelect.addEventListener('change', function() {
+            updateModelDependentOptions('', '', '');
+            autoGenerateSkuIfEmpty();
+        });
+    }
+
+    function initializeCatalogManagedDropdowns() {
+        const optionsScript = document.getElementById('catalog-master-options-data');
+        const prefillScript = document.getElementById('vehicle-prefill-data');
+        if (!optionsScript) return;
+
+        let optionsData = {};
+        let prefillData = {};
+        try {
+            optionsData = JSON.parse(optionsScript.textContent || '{}');
+        } catch (e) {
+            optionsData = {};
+        }
+        try {
+            prefillData = prefillScript ? JSON.parse(prefillScript.textContent || '{}') : {};
+        } catch (e) {
+            prefillData = {};
+        }
+
+        const dropdownMappings = [
+            ['primary_status', 'Select Primary Status'],
+            ['secondary_status', 'Select Secondary Status'],
+            ['availability_status', 'Select Availability Status'],
+            ['body_style', 'Select Body Style'],
+            ['doors', 'Select Doors'],
+            ['vehicle_category', 'Select Category'],
+            ['procurement_type', 'Select Type'],
+            ['induction_type', 'Select Induction Type'],
+            ['fuel_type', 'Select Fuel Type'],
+            ['fuel_delivery', 'Select Fuel Delivery'],
+            ['engine_layout', 'Select Engine Layout'],
+            ['emission_standard_spec', 'Select Emission Standard'],
+            ['transmission_type', 'Select Type'],
+            ['drivetrain_td', 'Select Drivetrain'],
+            ['rim_material', 'Select Material'],
+            ['headlamp_type', 'Select Type'],
+            ['fog_lights', 'Select Option'],
+            ['mirror_type', 'Select Type'],
+            ['door_handles', 'Select Style'],
+            ['seat_material', 'Select Material'],
+            ['navigation_availability', 'Select Option'],
+            ['ac_type', 'Select Type'],
+            ['seat_configuration', 'Select Configuration'],
+            ['cruise_control', 'Select Type'],
+            ['parking_sensors', 'Select Option'],
+            ['rear_camera', 'Select Option'],
+            ['position', 'Select Position'],
+            ['part_group', 'Select Group'],
+        ];
+
+        dropdownMappings.forEach(([fieldName, placeholder]) => {
+            const selectElement = document.getElementById(fieldName);
+            const values = optionsData[fieldName];
+            if (!selectElement || !Array.isArray(values) || !values.length) return;
+
+            const selectedValue = selectElement.value || prefillData[fieldName] || '';
+            selectElement.innerHTML = '';
+
+            const placeholderOption = document.createElement('option');
+            placeholderOption.value = '';
+            placeholderOption.textContent = placeholder;
+            selectElement.appendChild(placeholderOption);
+
+            values.forEach((value) => {
+                const text = String(value || '').trim();
+                if (!text) return;
+                const option = document.createElement('option');
+                option.value = text;
+                option.textContent = text;
+                if (selectedValue && selectedValue.toLowerCase() === text.toLowerCase()) {
+                    option.selected = true;
+                }
+                selectElement.appendChild(option);
+            });
+        });
+    }
+
+    function initializeCountryCityDropdowns() {
+        const countrySelect = document.getElementById('country_region');
+        const citySelect = document.getElementById('city_region');
+        if (!countrySelect || !citySelect) return;
+
+        const countryCityMap = {
+            AE: ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain', 'Al Ain'],
+            SA: ['Riyadh', 'Jeddah', 'Dammam', 'Mecca', 'Medina', 'Khobar', 'Tabuk', 'Abha'],
+            QA: ['Doha', 'Al Rayyan', 'Al Wakrah', 'Umm Salal', 'Al Khor'],
+            OM: ['Muscat', 'Salalah', 'Sohar', 'Nizwa', 'Sur'],
+            BH: ['Manama', 'Riffa', 'Muharraq', 'Hamad Town', 'Aali'],
+            PK: ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar'],
+        };
+
+        const setCities = (countryCode, selectedCity = '') => {
+            const cities = countryCityMap[countryCode] || [];
+            citySelect.innerHTML = '<option value="">Select City</option>';
+            cities.forEach((cityName) => {
+                const option = document.createElement('option');
+                option.value = cityName;
+                option.textContent = cityName;
+                if (selectedCity && String(selectedCity).toLowerCase() === String(cityName).toLowerCase()) {
+                    option.selected = true;
+                }
+                citySelect.appendChild(option);
+            });
+        };
+
+        countrySelect.addEventListener('change', function() {
+            setCities(this.value);
+        });
+
+        const prefillScript = document.getElementById('vehicle-prefill-data');
+        let prefill = {};
+        if (prefillScript) {
+            try {
+                prefill = JSON.parse(prefillScript.textContent || '{}');
+            } catch (e) {
+                prefill = {};
+            }
+        }
+        const selectedCountry = countrySelect.value || prefill.country_region || '';
+        if (selectedCountry && !countrySelect.value) {
+            countrySelect.value = selectedCountry;
+        }
+        setCities(selectedCountry, prefill.city_region || '');
+    }
+
+    function showTab(tabId) {
+        // Hide all tabs
+        document.querySelectorAll('.tab-content').forEach(tab => {
+            tab.classList.remove('active');
+        });
+        
+        // Show selected tab
+        document.getElementById(tabId).classList.add('active');
+        
+        // Update tab button styles
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.classList.remove('border-black', 'text-black', 'active');
+            button.classList.add('border-transparent', 'text-gray-500');
+        });
+        
+        // Style active tab button
+        const activeButton = document.querySelector(`button[onclick="showTab('${tabId}')"]`);
+        if (activeButton) {
+            activeButton.classList.add('border-black', 'text-black', 'active');
+            activeButton.classList.remove('border-transparent', 'text-gray-500');
+        }
+    }
+
+    function validateForm() {
+        // Check required fields across all tabs
+        const form = document.getElementById('add-vehicle-form');
+        const requiredFields = form.querySelectorAll('[required]');
+        
+        for (const field of requiredFields) {
+            if (!field.value.trim()) {
+                // Find which tab this field belongs to
+                const tabContent = field.closest('.tab-content');
+                if (tabContent) {
+                    showTab(tabContent.id);
+                }
+                
+                let labelText = field.name;
+                if (field.labels && field.labels.length > 0) {
+                    labelText = field.labels[0].textContent.replace('*', '').trim();
+                }
+                
+                alert(`Please fill in the required field: ${labelText}`);
+                field.focus();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function setStatusAndSubmit(status) {
+        if (status === 'published' && !validateForm()) {
+            return;
+        }
+        
+        // Remove existing status input if any
+        const existingStatus = document.querySelector('input[name="status"]');
+        if (existingStatus) {
+            existingStatus.remove();
+        }
+        
+        // Create hidden input for status
+        let statusInput = document.createElement('input');
+        statusInput.type = 'hidden';
+        statusInput.name = 'status';
+        statusInput.value = status;
+        document.getElementById('add-vehicle-form').appendChild(statusInput);
+        
+        // Submit form
+        document.getElementById('add-vehicle-form').submit();
+    }
+
+    // Initialize first tab as active
+    document.addEventListener('DOMContentLoaded', function() {
+        populateEditFieldsFromPrefill();
+        initializeCatalogManagedDropdowns();
+        initializeCatalogDependentDropdowns();
+        initializeCountryCityDropdowns();
+        autoGenerateSkuIfEmpty();
+        const brandSelect = document.getElementById('brand');
+        const modelInput = document.getElementById('model');
+        const vinInput = document.getElementById('vin_number');
+        if (brandSelect) brandSelect.addEventListener('change', autoGenerateSkuIfEmpty);
+        if (modelInput) modelInput.addEventListener('change', autoGenerateSkuIfEmpty);
+        if (vinInput) vinInput.addEventListener('blur', autoGenerateSkuIfEmpty);
+        showTab('basic-info');
+    });
+</script>
+{% endblock %}

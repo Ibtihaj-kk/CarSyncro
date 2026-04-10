@@ -1,0 +1,117 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}Vehicle Orders - CarSyncro{% endblock %}
+
+{% block content %}
+{% now "Y-m-d" as current_date %}
+<div class="flex-1 overflow-y-auto p-4 sm:p-8 bg-gray-100" onclick="closeDropdownsIfOpen()">
+    
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-red-500">
+            <div class="flex justify-between items-center">
+                <div class="text-xs font-bold text-gray-500 uppercase">Pending Delivery</div>
+                <i class="fas fa-shipping-fast text-red-500"></i>
+            </div>
+            <div class="text-xl font-bold text-gray-900 mt-1">2</div>
+            <div class="text-xs text-red-500 mt-1 font-bold">Needs Action</div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <div class="flex justify-between items-center">
+                <div class="text-xs font-bold text-gray-500 uppercase">Processing</div>
+                <i class="fas fa-cog text-yellow-500"></i>
+            </div>
+            <div class="text-xl font-bold text-gray-900 mt-1">1</div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <div class="flex justify-between items-center">
+                <div class="text-xs font-bold text-gray-500 uppercase">Completed</div>
+                <i class="fas fa-check-circle text-green-500"></i>
+            </div>
+            <div class="text-xl font-bold text-gray-900 mt-1">15</div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <div class="flex justify-between items-center">
+                <div class="text-xs font-bold text-gray-500 uppercase">Cancelled</div>
+                <i class="fas fa-undo text-gray-400"></i>
+            </div>
+            <div class="text-xl font-bold text-gray-900 mt-1">0</div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden min-h-[500px]">
+        
+        <div class="border-b border-gray-200 px-6 pt-4">
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-4">
+                <nav class="flex space-x-6 overflow-x-auto w-full sm:w-auto" aria-label="Tabs">
+                    <a href="#" class="order-tab active py-2 whitespace-nowrap text-sm border-b-2 border-black font-medium">All Orders</a>
+                    <a href="#" class="order-tab py-2 whitespace-nowrap text-sm text-gray-500 hover:text-black">Pending</a>
+                    <a href="#" class="order-tab py-2 whitespace-nowrap text-sm text-gray-500 hover:text-black">Processing</a>
+                    <a href="#" class="order-tab py-2 whitespace-nowrap text-sm text-gray-500 hover:text-black">Completed</a>
+                </nav>
+
+                <div class="relative w-full sm:w-64 pb-2 sm:pb-0">
+                    <form method="get" class="w-full" onsubmit="return false;">
+                        <input type="text" name="search" class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-black focus:border-black" placeholder="Search Order ID or Customer...">
+                        <div class="absolute top-2 left-3 text-gray-400">
+                            <i class="fas fa-search"></i>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
+                        <th class="px-6 py-4 font-medium whitespace-nowrap">Order ID</th>
+                        <th class="px-6 py-4 font-medium whitespace-nowrap">Date</th>
+                        <th class="px-6 py-4 font-medium whitespace-nowrap">Type</th>
+                        <th class="px-6 py-4 font-medium whitespace-nowrap">Customer</th>
+                        <th class="px-6 py-4 font-medium whitespace-nowrap">Vehicle</th>
+                        <th class="px-6 py-4 font-medium whitespace-nowrap">Status</th>
+                        <th class="px-6 py-4 font-medium whitespace-nowrap relative pr-10">Total <span class="absolute top-2 right-2 text-[10px] font-extrabold text-gray-400">{% vendor_currency_symbol %}</span></th>
+                        <th class="px-6 py-4 font-medium text-right whitespace-nowrap">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                    <tr class="hover:bg-gray-50 transition group">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <a href="{% url 'business_partners:vendor_vehicle_dashboard' %}" class="font-bold text-blue-600 hover:underline">#VO-1001</a>
+                        </td>
+                        <td class="px-6 py-4 text-gray-500 whitespace-nowrap">{% now "M d, Y" %}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                <i class="fas fa-store mr-1.5"></i> Showroom
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="font-medium text-gray-900">John Doe</div>
+                            <div class="text-xs text-gray-500">john@example.com</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-gray-600">
+                            2023 Toyota Camry
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                Processing
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 font-bold whitespace-nowrap">{% vendor_currency_value 25000 %}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">
+                            <a href="{% url 'business_partners:vendor_vehicle_dashboard' %}" class="text-gray-400 hover:text-black transition">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

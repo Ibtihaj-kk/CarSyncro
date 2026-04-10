@@ -1,0 +1,131 @@
+{% extends "admin_panel/base.html" %}
+
+{% block title %}Navigation Management | CarSyncro Admin{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-8">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Navigation</h1>
+        <p class="text-sm text-gray-500 mt-1">Manage menus and nested links across the platform.</p>
+    </div>
+    <div class="flex gap-4">
+        <a href="{% url 'admin_panel:navigation_location_create' %}" class="bg-black text-white px-5 py-2.5 rounded-xl font-bold hover:bg-gray-800 transition-all flex items-center gap-2 shadow-lg hover:shadow-xl hover:-translate-y-0.5">
+            <i class="fas fa-plus"></i> New Location
+        </a>
+    </div>
+</div>
+
+<div class="space-y-8">
+    {% for location in locations %}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-6 py-5 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+                <h2 class="text-xl font-extrabold text-gray-900 flex items-center gap-3 tracking-tight">
+                    {{ location.name }}
+                    {% if not location.is_active %}
+                    <span class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest bg-red-100 text-red-700 rounded-lg">Inactive</span>
+                    {% endif %}
+                </h2>
+                <div class="flex items-center gap-2 mt-1.5">
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Key</span>
+                    <code class="text-xs text-gray-600 bg-white px-2 py-0.5 rounded-md border border-gray-200">{{ location.key }}</code>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <a href="{% url 'admin_panel:navigation_item_create' location.id %}" class="text-sm px-4 py-2 bg-gray-900 text-white hover:bg-black rounded-xl font-bold transition-all flex items-center gap-2 shadow-md hover:shadow-lg">
+                    <i class="fas fa-plus text-xs"></i> Add Link
+                </a>
+                <a href="{% url 'admin_panel:navigation_location_edit' location.id %}" class="text-sm px-4 py-2 bg-white border-2 border-gray-200 text-gray-700 hover:border-gray-900 hover:text-gray-900 rounded-xl font-bold transition-all flex items-center gap-2">
+                    <i class="fas fa-pen text-xs"></i> Edit Location
+                </a>
+            </div>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[600px]">
+                <thead>
+                    <tr class="bg-white text-gray-400 text-xs font-bold uppercase tracking-widest border-b-2 border-gray-100">
+                        <th class="py-4 px-6">Title & Hierarchy</th>
+                        <th class="py-4 px-6">Order Path</th>
+                        <th class="py-4 px-6">Link Target</th>
+                        <th class="py-4 px-6 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                    {% for item in location.items.all|dictsort:"materialized_path" %}
+                    <tr class="hover:bg-gray-50/80 transition-colors group">
+                        <td class="py-4 px-6">
+                            <div class="flex items-center gap-3" style="padding-left: {{ item.get_depth|default:0|add:item.get_depth|default:0 }}rem;">
+                                {% if item.get_depth > 0 %}
+                                <div class="w-5 h-px bg-gray-300"></div>
+                                {% endif %}
+                                {% if item.icon %}
+                                <div class="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center text-gray-500 shrink-0">
+                                    <i class="{{ item.icon }} text-sm"></i>
+                                </div>
+                                {% else %}
+                                <div class="w-8 h-8 rounded-xl {% if item.has_children %}bg-blue-50 text-blue-600{% else %}bg-gray-50 text-gray-400{% endif %} flex items-center justify-center shrink-0 transition-colors group-hover:bg-white group-hover:shadow-sm">
+                                    <i class="fas {% if item.has_children %}fa-folder{% else %}fa-link{% endif %} text-sm"></i>
+                                </div>
+                                {% endif %}
+                                <div class="font-bold text-gray-900 text-sm {% if not item.is_active %}line-through text-gray-400{% endif %}">
+                                    {{ item.title }}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-4 px-6">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-gray-100 text-gray-600">
+                                {{ item.materialized_path }}
+                            </span>
+                        </td>
+                        <td class="py-4 px-6 text-sm text-gray-600 truncate max-w-[250px]">
+                            {% if item.link_type == 'internal' and item.page %}
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]"></span>
+                                    <a href="{% url 'admin:page-preview' item.page.id %}" target="_blank" class="hover:text-black font-semibold truncate transition-colors" title="{{ item.page.full_path }}">{{ item.page.full_path }}</a>
+                                </div>
+                            {% elif item.link_type == 'external' %}
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.4)]"></span>
+                                    <a href="{{ item.external_url }}" target="_blank" class="hover:text-black font-semibold truncate transition-colors" title="{{ item.external_url }}">{{ item.external_url }}</a>
+                                    <i class="fas fa-external-link-alt text-[10px] text-gray-400"></i>
+                                </div>
+                            {% else %}
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-gray-300"></span>
+                                    <span class="font-mono text-gray-500 font-medium">{{ item.anchor }}</span>
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td class="py-4 px-6 text-right">
+                            <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <a href="{% url 'admin_panel:navigation_item_edit' item.id %}" class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Edit">
+                                    <i class="fas fa-pen text-sm"></i>
+                                </a>
+                                <a href="{% url 'admin_panel:navigation_item_delete' item.id %}" class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="Delete">
+                                    <i class="fas fa-trash text-sm"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="py-16 text-center">
+                            <div class="w-20 h-20 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4 border-2 border-dashed border-gray-200">
+                                <i class="fas fa-sitemap text-3xl text-gray-300"></i>
+                            </div>
+                            <h3 class="text-lg font-extrabold text-gray-900 mb-1">No links added yet</h3>
+                            <p class="text-sm text-gray-500 max-w-sm mx-auto">Build your menu hierarchy by adding internal pages, external URLs, or anchor links to this location.</p>
+                            <a href="{% url 'admin_panel:navigation_item_create' location.id %}" class="inline-flex items-center gap-2 mt-6 text-sm font-bold text-black hover:text-gray-600 transition-colors">
+                                Add your first link <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

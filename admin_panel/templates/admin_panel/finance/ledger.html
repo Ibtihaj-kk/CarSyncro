@@ -1,0 +1,165 @@
+{% extends 'admin_panel/base.html' %}
+{% load vendor_currency %}
+
+{% block title %}Finance Ledger | CarSyncro Admin{% endblock %}
+{% block header_title %}Finance Ledger{% endblock %}
+
+{% block content %}
+<!-- Summary Stats -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-wallet text-6xl text-black"></i>
+        </div>
+        <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Platform Revenue</p>
+        <h3 class="text-3xl font-extrabold text-gray-900 mt-2">{% vendor_currency_value stats.total_revenue|default:0 %}</h3>
+        <span class="text-green-600 text-xs font-bold mt-2 block flex items-center">
+            <i class="fas fa-arrow-up mr-1"></i> Available in platform wallet
+        </span>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-lock text-6xl text-black"></i>
+        </div>
+        <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Funds in Escrow</p>
+        <h3 class="text-3xl font-extrabold text-gray-900 mt-2">{% vendor_currency_value stats.escrow_total|default:0 %}</h3>
+        <span class="text-blue-600 text-xs font-bold mt-2 block flex items-center">
+            <i class="fas fa-clock mr-1"></i> Pending release to vendors
+        </span>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-hand-holding-usd text-6xl text-black"></i>
+        </div>
+        <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Vendor Liabilities (COD)</p>
+        <h3 class="text-3xl font-extrabold text-gray-900 mt-2">{% vendor_currency_value stats.liability_total|default:0 %}</h3>
+        <span class="text-orange-600 text-xs font-bold mt-2 block flex items-center">
+            <i class="fas fa-exclamation-triangle mr-1"></i> Physical cash to be collected
+        </span>
+    </div>
+</div>
+
+<!-- Filters & Table -->
+<div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+    <div class="p-6 border-b border-gray-200 flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50">
+        <h3 class="font-bold text-lg text-gray-900">Transaction History</h3>
+        
+        <form method="get" class="flex flex-wrap gap-3">
+            <select name="type" class="bg-white border border-gray-200 text-gray-700 py-2 px-4 rounded-xl font-bold text-sm focus:ring-2 focus:ring-black/5 outline-none">
+                <option value="">All Types</option>
+                {% for key, val in txn_types %}
+                    <option value="{{ key }}" {% if request.GET.type == key %}selected{% endif %}>{{ val }}</option>
+                {% endfor %}
+            </select>
+            
+            <div class="flex items-center bg-white border border-gray-200 rounded-xl px-3 py-1">
+                <span class="text-xs font-bold text-gray-400 mr-2 uppercase">From</span>
+                <input type="date" name="date_from" class="outline-none text-sm" value="{{ request.GET.date_from }}">
+            </div>
+            
+            <div class="flex items-center bg-white border border-gray-200 rounded-xl px-3 py-1">
+                <span class="text-xs font-bold text-gray-400 mr-2 uppercase">To</span>
+                <input type="date" name="date_to" class="outline-none text-sm" value="{{ request.GET.date_to }}">
+            </div>
+            
+            <button type="submit" class="bg-black text-white px-6 py-2 rounded-xl font-bold text-sm hover:bg-gray-800 transition shadow-sm">
+                Filter
+            </button>
+            
+            {% if request.GET.type or request.GET.date_from or request.GET.date_to %}
+                <a href="{% url 'admin_panel:finance_ledger' %}" class="flex items-center text-gray-400 hover:text-black transition">
+                    <i class="fas fa-times-circle text-lg"></i>
+                </a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-gray-50 text-xs uppercase font-bold text-gray-500 border-b">
+                <tr>
+                    <th class="px-6 py-4">ID</th>
+                    <th class="px-6 py-4">Date & Time</th>
+                    <th class="px-6 py-4">Type</th>
+                    <th class="px-6 py-4">Amount</th>
+                    <th class="px-6 py-4">Source</th>
+                    <th class="px-6 py-4">Destination</th>
+                    <th class="px-6 py-4">Reference</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for txn in transactions %}
+                <tr class="hover:bg-gray-50/80 transition">
+                    <td class="px-6 py-4 font-mono text-xs text-gray-400">#{{ txn.id }}</td>
+                    <td class="px-6 py-4">
+                        <p class="font-bold text-gray-900">{{ txn.created_at|date:"M d, Y" }}</p>
+                        <p class="text-xs text-gray-400">{{ txn.created_at|time:"H:i" }}</p>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider
+                            {% if txn.transaction_type == 'PAYMENT' %}bg-green-100 text-green-700
+                            {% elif txn.transaction_type == 'PAYOUT' %}bg-blue-100 text-blue-700
+                            {% elif txn.transaction_type == 'COMMISSION' %}bg-purple-100 text-purple-700
+                            {% elif txn.transaction_type == 'REFUND' %}bg-red-100 text-red-700
+                            {% elif txn.transaction_type == 'COD_SETTLEMENT' %}bg-indigo-100 text-indigo-700
+                            {% else %}bg-gray-100 text-gray-700{% endif %}">
+                            {{ txn.get_transaction_type_display }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <p class="font-extrabold text-gray-900">{% vendor_currency_value txn.amount_base %}</p>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center">
+                                <i class="fas fa-wallet text-[10px] text-gray-400"></i>
+                            </div>
+                            <span class="text-xs font-medium text-gray-600">{{ txn.source_wallet.owner|default:"-" }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center">
+                                <i class="fas fa-wallet text-[10px] text-gray-400"></i>
+                            </div>
+                            <span class="text-xs font-medium text-gray-600">{{ txn.destination_wallet.owner|default:"-" }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        {% if txn.order_number %}
+                            <p class="text-xs font-bold text-gray-900">Order: {{ txn.order_number }}</p>
+                        {% endif %}
+                        <p class="text-[10px] text-gray-400 italic">{{ txn.reference|default:"-" }}</p>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="px-6 py-12 text-center">
+                        <div class="flex flex-col items-center">
+                            <i class="fas fa-search-dollar text-4xl text-gray-200 mb-4"></i>
+                            <p class="text-gray-500 font-medium">No transactions found matching your filters.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    {% if transactions.has_other_pages %}
+    <div class="p-6 border-t border-gray-100 bg-gray-50/30 flex justify-between items-center">
+        <span class="text-xs font-bold text-gray-400 uppercase">Page {{ transactions.number }} of {{ transactions.paginator.num_pages }}</span>
+        <div class="flex gap-2">
+            {% if transactions.has_previous %}
+                <a href="?page={{ transactions.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="p-2 border rounded-lg hover:bg-white transition"><i class="fas fa-chevron-left"></i></a>
+            {% endif %}
+            {% if transactions.has_next %}
+                <a href="?page={{ transactions.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}" class="p-2 border rounded-lg hover:bg-white transition"><i class="fas fa-chevron-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

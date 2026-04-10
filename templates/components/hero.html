@@ -1,0 +1,50 @@
+{% extends "components/base_component.html" %}
+
+{% block component_content %}
+<section class="relative w-full overflow-hidden {% if component.height == 'small' %}h-[400px]{% elif component.height == 'large' %}h-[800px]{% elif component.height == 'full' %}h-screen{% else %}h-[600px]{% endif %} flex items-center justify-center">
+    
+    <!-- Background -->
+    <div class="absolute inset-0 z-0">
+        {% if component.background_video %}
+        <video autoplay loop muted playsinline class="w-full h-full object-cover">
+            <source src="{{ component.background_video.url }}" type="video/mp4">
+        </video>
+        {% elif component.background_image %}
+        <img src="{{ component.background_image.url }}" alt="{{ component.headline }}" class="w-full h-full object-cover">
+        {% else %}
+        <!-- Fallback if no image is uploaded -->
+        <div class="w-full h-full bg-gradient-to-br from-gray-800 to-black"></div>
+        {% endif %}
+    </div>
+
+    <!-- Overlay -->
+    <div class="absolute inset-0 z-10 bg-black" style="opacity: {{ component.overlay_opacity }}%;"></div>
+
+    <!-- Content -->
+    <div class="relative z-20 max-w-6xl mx-auto px-6 text-center space-y-6 {% if component.text_color == 'light' %}text-white{% else %}text-gray-900{% endif %}">
+        <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight leading-tight">
+            {{ component.headline }}
+        </h1>
+        
+        {% if component.subheadline %}
+        <p class="text-lg md:text-2xl max-w-3xl mx-auto opacity-90">
+            {{ component.subheadline }}
+        </p>
+        {% endif %}
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-8">
+            {% if component.cta_text %}
+            <a href="{{ component.cta_link }}" class="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-full transition-colors w-full sm:w-auto shadow-lg hover:shadow-xl">
+                {{ component.cta_text }}
+            </a>
+            {% endif %}
+            
+            {% if component.secondary_cta_text %}
+            <a href="{{ component.secondary_cta_link }}" class="px-8 py-4 bg-transparent border-2 border-current hover:bg-white hover:text-black font-bold rounded-full transition-colors w-full sm:w-auto">
+                {{ component.secondary_cta_text }}
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

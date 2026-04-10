@@ -1,0 +1,230 @@
+{% extends 'home/base.html' %}
+{% load static %}
+
+{% block title %}CarSyncro | Automotive Marketplace{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* --- 2. EASY RETAIL SECTION SHADOW --- */
+    .retail-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        margin-bottom: 60px;
+        max-width: 1000px;
+        margin-left: auto;
+        margin-right: auto;
+        background: #ffffff;
+        padding: 40px 20px;
+        border-radius: 24px;
+        box-shadow: 0 15px 50px -10px rgba(0, 0, 0, 0.1);
+        border: 1px solid #f0f0f0;
+    }
+
+    @media (min-width: 768px) {
+        .retail-container {
+            padding: 60px 40px;
+        }
+    }
+
+    .retail-title {
+        font-size: 2rem;
+        font-weight: 800;
+        color: #1a1a1a;
+        margin-bottom: 20px;
+    }
+
+    @media (min-width: 768px) {
+        .retail-title {
+            font-size: 2.5rem;
+        }
+    }
+
+    .retail-text {
+        color: #666;
+        line-height: 1.8;
+        font-size: 1rem;
+        max-width: 800px;
+    }
+
+    @media (min-width: 768px) {
+        .retail-text {
+            font-size: 1.1rem;
+        }
+    }
+
+    /* --- 3. ADVERTISING SECTION SHADOW --- */
+    .ad-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 30px;
+        margin-top: 40px;
+        max-width: 1200px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    @media (min-width: 768px) {
+        .ad-grid {
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        }
+    }
+
+    .ad-card {
+        background: #f8f9fa;
+        border-radius: 20px;
+        overflow: hidden;
+        position: relative;
+        min-height: 280px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: 30px;
+        transition: transform 0.3s ease;
+        border: 1px solid #eee;
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.08);
+    }
+
+    @media (min-width: 768px) {
+        .ad-card {
+            padding: 40px;
+            min-height: 320px;
+        }
+    }
+
+    .ad-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.15);
+    }
+
+    .ad-tag {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        background: #000;
+        color: #fff;
+        padding: 6px 16px;
+        border-radius: 30px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    @media (min-width: 768px) {
+        .ad-tag {
+            top: 30px;
+            left: 30px;
+        }
+    }
+
+    .ad-content h3 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin-bottom: 12px;
+        color: #1a1a1a;
+        line-height: 1.2;
+    }
+
+    @media (min-width: 768px) {
+        .ad-content h3 {
+            font-size: 1.8rem;
+        }
+    }
+
+    .ad-description {
+        color: #666;
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+
+    @media (min-width: 768px) {
+        .ad-description {
+            font-size: 1rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if not page or not page.get_components %}
+<main class="max-w-[1400px] mx-auto px-4 md:px-8 py-8 md:py-12 flex flex-col md:flex-row items-center justify-between overflow-hidden">
+    
+    <div class="md:w-5/12 flex flex-row items-start gap-4 md:gap-5 z-10 w-full">
+        <div class="grid grid-cols-2 gap-1.5 shrink-0 mt-2 md:mt-3">
+            <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] bg-[#111] rounded-tl-full rounded-tr-full rounded-bl-full"></div>
+            <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] bg-[#111] rounded-full"></div>
+            <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] bg-[#111] rounded-full"></div>
+            <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] bg-[#111] rounded-br-full rounded-tr-full rounded-bl-full"></div>
+        </div>
+
+        <div class="flex flex-col items-start gap-6 md:gap-7">
+            <h1 class="text-[2.5rem] md:text-5xl lg:text-[3.2rem] font-extrabold text-[#0a0a0a] leading-[1.1] md:leading-[1.2] tracking-tight">
+                All your automotive <br class="hidden md:block"> needs in one place
+            </h1>
+            
+            <a href="#" class="bg-[#111] text-white px-6 md:px-8 py-3 md:py-3.5 rounded-full font-bold text-sm md:text-base lg:text-lg hover:bg-black hover:scale-105 transition-transform duration-300 shadow-xl mt-2">
+                Schedule a Demo
+            </a>
+        </div>
+    </div>
+
+    <div class="md:w-7/12 relative mt-12 md:mt-0 flex justify-center md:justify-end w-full">
+        <img src="https://purepng.com/public/uploads/large/51506277409pary7u3jckgddhugttywsbkbasbftcddzie0v7bxpokqurwlt2m1yghrkd0bphiueqwngyqrmsfp9rdr0hsbe7krv7cfknz0gf9h.png" 
+             alt="Luxury Car" 
+             class="w-[110%] md:w-full max-w-[650px] object-contain drop-shadow-2xl md:translate-x-8">
+    </div>
+
+</main>
+
+<section class="new-section border-t border-gray-100">
+    <div class="retail-container">
+        <h2 class="retail-title">Easy Retail & Online Store</h2>
+        <p class="retail-text">
+            Seamlessly manage your automotive business with our comprehensive vendor tools. From real-time
+            inventory tracking to automated order fulfillment, CarSyncro streamlines your operations so you
+            can focus on growth.
+            <br><br>
+            Our platform integrates secure payment gateways, instant messaging with customers, and detailed
+            financial analytics—giving you complete control over your business performance from a single
+            dashboard.
+        </p>
+    </div>
+
+    <div class="ad-grid">
+        <div class="ad-card">
+            <div class="ad-tag">Advertising</div>
+            <div class="ad-content">
+                <h3>Maximize Your Reach</h3>
+                <p class="ad-description">
+                    Promote your products directly to thousands of active buyers. Our targeted advertising
+                    engine ensures your listings appear at the top of search results for specific vehicle
+                    models.
+                </p>
+            </div>
+        </div>
+
+        <div class="ad-card" style="background: #1a1a1a; color: white;">
+            <div class="ad-tag"
+                style="background: white; color: black; box-shadow: 0 4px 10px rgba(255,255,255,0.2);">
+                Advertising</div>
+            <div class="ad-content">
+                <h3 style="color: white;">Strategic Partnerships</h3>
+                <p class="ad-description" style="color: #ccc;">
+                    Collaborate with CarSyncro for premium homepage banner placements. Perfect for verified
+                    vendors launching new product lines or running seasonal clearance campaigns.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if page %}
+    {% for component in page.get_components %}
+        {{ component.render|safe }}
+    {% endfor %}
+{% endif %}
+{% endblock %}

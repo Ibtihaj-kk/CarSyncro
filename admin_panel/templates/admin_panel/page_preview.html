@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}Preview Page: {{ page.title }}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div style="background: #fff; padding: 10px; border-bottom: 2px solid #ccc; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+        <h1 style="margin: 0; color: #333;">Previewing: {{ page.title }} (Status: {{ page.get_status_display }})</h1>
+        <a href="{% url 'admin:admin_panel_page_change' page.id %}" style="background: #79aec8; color: white; padding: 10px 15px; text-decoration: none; border-radius: 4px; font-weight: bold;">
+            &larr; Back to Editor
+        </a>
+    </div>
+
+    <!-- Inject frontend styles temporarily for preview -->
+    <link href="https://cdn.tailwindcss.com" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <div style="border: 1px solid #ddd; background: white; min-height: 800px; overflow-x: hidden; position: relative;">
+        <!-- Simulated Frontend Wrapper -->
+        <div style="font-family: 'Plus Jakarta Sans', sans-serif;">
+            {% for component in components %}
+                {% if component.is_active %}
+                    {{ component.render|safe }}
+                {% endif %}
+            {% empty %}
+                <div style="padding: 50px; text-align: center; color: #888;">
+                    <h2>No active components to display for this page.</h2>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

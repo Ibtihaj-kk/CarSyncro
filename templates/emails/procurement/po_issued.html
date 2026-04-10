@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+
+{% block content %}
+<h2>Purchase Order Issued</h2>
+<p>Dear {{ vendor_name }},</p>
+<p>A new Purchase Order (<strong>{{ po_number }}</strong>) has been issued to your company.</p>
+<p>Please log in to the <a href="{{ portal_url }}">CarSyncro Vendor Portal</a> to review the order details and acknowledge receipt.</p>
+<p>Best regards,<br>CarSyncro Procurement Team</p>
+{% endblock %}

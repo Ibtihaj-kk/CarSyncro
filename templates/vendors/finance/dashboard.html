@@ -1,0 +1,352 @@
+{% extends 'vendors/base.html' %}
+{% load vendor_currency %}
+
+{% block title %}Finance Dashboard - CarSyncro{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Business Wallet</h1>
+        <p class="text-gray-500 text-sm mt-1">Manage your earnings, payouts, and escrow funds for {{ business_partner.name }}.</p>
+    </div>
+    <div class="flex gap-3">
+        <button onclick="openPayoutModal()" class="bg-black text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-gray-800 shadow-lg flex items-center transition">
+            <i class="fas fa-money-check-alt mr-2"></i> Request Payout
+        </button>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+    <div class="bg-black p-6 rounded-2xl border border-gray-800 shadow-lg relative overflow-hidden group">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-white/40 z-10">{% vendor_currency_symbol %}</span>
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-wallet text-6xl text-white"></i>
+        </div>
+        <p class="text-sm font-bold text-gray-400 uppercase tracking-wider">Available Balance</p>
+        <h3 class="text-2xl font-extrabold text-white mt-2">{% vendor_currency_value available_balance convert=False %}</h3>
+        <p class="text-xs text-gray-400 mt-2"><i class="fas fa-info-circle mr-1"></i> Ready for payout</p>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden group">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-lock text-6xl text-yellow-500"></i>
+        </div>
+        <p class="text-sm font-bold text-gray-500 uppercase tracking-wider">In Escrow</p>
+        <h3 class="text-2xl font-extrabold text-yellow-600 mt-2">{% vendor_currency_value escrow_balance convert=False %}</h3>
+        <p class="text-xs text-gray-500 mt-2"><i class="fas fa-clock mr-1"></i> Pending 7-day release</p>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden group">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-percentage text-6xl text-gray-900"></i>
+        </div>
+        <p class="text-sm font-bold text-gray-500 uppercase tracking-wider">Tax Collection</p>
+        <h3 class="text-2xl font-extrabold text-gray-900 mt-2">{% vendor_currency_value total_tax_collected convert=False %}</h3>
+        <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i> Total tax on orders</p>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden group">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-arrow-down text-6xl text-green-500"></i>
+        </div>
+        <p class="text-sm font-bold text-gray-500 uppercase tracking-wider">Cash In (Credit)</p>
+        <h3 class="text-2xl font-extrabold text-green-600 mt-2">{% vendor_currency_value cash_in convert=False %}</h3>
+        <p class="text-xs text-gray-500 mt-2"><i class="fas fa-calendar-alt mr-1"></i> Last 30 days</p>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm relative overflow-hidden group">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+        <div class="absolute top-0 right-0 p-4 opacity-10">
+            <i class="fas fa-arrow-up text-6xl text-red-500"></i>
+        </div>
+        <p class="text-sm font-bold text-gray-500 uppercase tracking-wider">Cash Out (Debit)</p>
+        <h3 class="text-2xl font-extrabold text-red-600 mt-2">{% vendor_currency_value cash_out convert=False %}</h3>
+        <p class="text-xs text-gray-500 mt-2"><i class="fas fa-calendar-alt mr-1"></i> Last 30 days</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+    <!-- Transactions Table -->
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="p-6 border-b border-gray-200 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-gray-900">Recent Transactions</h3>
+            <div class="relative">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                <input type="text" id="txSearch" placeholder="Search transactions..." 
+                       class="pl-8 pr-4 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-black/5 w-48">
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left" id="txTable">
+                <thead class="bg-gray-50 text-xs uppercase font-bold text-gray-500">
+                    <tr>
+                        <th class="px-6 py-3">Order</th>
+                        <th class="px-6 py-3">Date</th>
+                        <th class="px-6 py-3 text-right">Order Amount</th>
+                        <th class="px-6 py-3 text-right">Tax</th>
+                        <th class="px-6 py-3 text-right">Discount</th>
+                        <th class="px-6 py-3 text-right">Commission</th>
+                        <th class="px-6 py-3 text-right">Amount Settled</th>
+                        <th class="px-6 py-3 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                    {% for transaction in recent_transactions %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="px-6 py-4">
+                            {% if transaction.is_settlement %}
+                                <a href="{% url 'finance:vendor_transaction_detail' transaction.id %}" class="text-blue-600 hover:underline font-medium">
+                                    {{ transaction.order_number }}
+                                </a>
+                            {% else %}
+                                <span class="text-gray-900 font-medium">{{ transaction.order_number }}</span>
+                                <div class="text-[10px] text-gray-400 uppercase">{{ transaction.type_display }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-gray-500">{{ transaction.date|date:"d-M-y" }}</td>
+                        <td class="px-6 py-4 text-right font-medium">
+                            {% if transaction.order_amount != 'N/A' %}
+                                {% vendor_currency_value transaction.order_amount convert=False %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            {% if transaction.tax != 'N/A' and transaction.tax > 0 %}
+                                <span class="font-bold">{% vendor_currency_value transaction.tax convert=False %}</span>
+                            {% elif transaction.tax == 0 %}
+                                <span class="text-gray-400">0.00</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            {% if transaction.discount != 'N/A' and transaction.discount > 0 %}
+                                <span class="font-bold text-green-600">{% vendor_currency_value transaction.discount convert=False %}</span>
+                            {% elif transaction.discount == 0 %}
+                                <span class="text-gray-400">0.00</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right text-gray-600">
+                            {% if transaction.commission != 'N/A' %}
+                                {% vendor_currency_value transaction.commission convert=False %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right font-bold text-gray-900">
+                            {% vendor_currency_value transaction.amount_settled convert=False %}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            {% if transaction.status == 'completed' %}
+                                <span class="px-2 py-1 bg-green-100 text-green-700 rounded text-[10px] font-bold uppercase">Completed</span>
+                            {% elif transaction.status == 'pending' %}
+                                <span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-[10px] font-bold uppercase">Pending</span>
+                            {% else %}
+                                <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-[10px] font-bold uppercase">{{ transaction.status }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-10 text-center text-gray-500">No transactions found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Escrow Breakdown -->
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="p-6 border-b border-gray-200">
+            <h3 class="text-lg font-bold text-gray-900">Escrow Breakdown</h3>
+            <p class="text-xs text-gray-500 mt-1">Timeline of pending funds release.</p>
+        </div>
+        <div class="p-6 flex-1 overflow-y-auto max-h-[500px]">
+            {% for entry in escrow_entries %}
+            <div class="flex items-start gap-4 mb-6 last:mb-0 relative">
+                {% if not forloop.last %}
+                <div class="absolute left-[11px] top-6 bottom-0 w-[2px] bg-gray-100"></div>
+                {% endif %}
+                <div class="w-6 h-6 rounded-full bg-yellow-100 flex items-center justify-center flex-shrink-0 z-10">
+                    <i class="fas fa-clock text-yellow-600" style="font-size: 10px;"></i>
+                </div>
+                <div class="flex-1">
+                    <div class="flex justify-between items-start">
+                        <h4 class="text-sm font-bold text-gray-900">{% vendor_currency_value entry.amount convert=False %}</h4>
+                        <span class="text-[10px] font-bold text-gray-400 uppercase">{{ entry.release_date|date:"M d" }}</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Releasing in {{ entry.release_date|timeuntil }}</p>
+                </div>
+            </div>
+            {% empty %}
+            <div class="flex flex-col items-center justify-center h-full text-center py-10">
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mb-3">
+                    <i class="fas fa-check-circle text-gray-300 text-xl"></i>
+                </div>
+                <p class="text-sm font-bold text-gray-400">No pending escrow</p>
+                <p class="text-xs text-gray-400 mt-1">All funds have been released.</p>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="p-4 bg-gray-50 border-t border-gray-200">
+            <div class="flex justify-between items-center text-xs font-bold">
+                <span class="text-gray-500">TOTAL PENDING</span>
+                <span class="text-gray-900">{% vendor_currency_value escrow_balance convert=False %}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payout Request Modal (same as implemented for vendor wallet previously) -->
+<div id="payoutModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: all 0.3s ease;">
+    <div class="modal-content" style="background: white; width: 100%; max-width: 500px; border-radius: 24px; overflow: hidden; transform: translateY(20px); transition: all 0.3s ease;">
+        <div class="modal-header" style="padding: 24px; border-bottom: 1px solid #F3F4F6; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="font-size: 18px; font-weight: 800; margin: 0;">Request Payout</h3>
+            <button onclick="closePayoutModal()" style="background: none; border: none; cursor: pointer; color: #9CA3AF;"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 24px;">
+            <div style="background: #F9FAFB; padding: 20px; border-radius: 16px; margin-bottom: 24px;">
+                <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 15px; color: #374151;">Registered Bank Details</h4>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div>
+                        <label style="font-size: 11px; color: #6B7280; text-transform: uppercase; font-weight: 700;">Bank Name</label>
+                        <p style="font-size: 13px; font-weight: 600; margin: 4px 0 0;">{{ vendor_profile.bank_name|default:"Not Set" }}</p>
+                    </div>
+                    <div>
+                        <label style="font-size: 11px; color: #6B7280; text-transform: uppercase; font-weight: 700;">Account Number</label>
+                        <p style="font-size: 13px; font-weight: 600; margin: 4px 0 0;">{{ vendor_profile.bank_account_number|default:"Not Set" }}</p>
+                    </div>
+                    <div>
+                        <label style="font-size: 11px; color: #6B7280; text-transform: uppercase; font-weight: 700;">SWIFT/BIC</label>
+                        <p style="font-size: 13px; font-weight: 600; margin: 4px 0 0;">{{ vendor_profile.swift_code|default:"Not Set" }}</p>
+                    </div>
+                </div>
+                {% if not vendor_profile.bank_account_number %}
+                <div style="margin-top: 15px; padding: 10px; background: #FEF2F2; border-radius: 8px; color: #B91C1C; font-size: 12px; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>Please update your bank details in</span>
+                    <a href="{% url 'business_partners:vendor_bank_setup' %}" style="text-decoration: underline; font-weight: 700;">Bank Setup</a>
+                </div>
+                {% endif %}
+            </div>
+
+            <form id="payoutForm">
+                <div id="payoutError" style="display:none; margin-bottom: 16px; padding: 10px; background: #FEF2F2; border-radius: 8px; color: #B91C1C; font-size: 12px;"></div>
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-size: 14px; font-weight: 700; margin-bottom: 8px; color: #374151;">Amount to Withdraw</label>
+                    <div style="position: relative;">
+                        <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #9CA3AF;">{% vendor_currency_symbol %}</span>
+                        <input type="number" name="amount" step="0.01" max="{{ wallet.available_balance }}" required
+                               placeholder="0.00"
+                               style="width: 100%; padding: 12px 15px 12px 50px; border-radius: 12px; border: 1px solid #D1D5DB; font-size: 16px; font-weight: 700;">
+                    </div>
+                    <p style="font-size: 12px; color: #6B7280; margin-top: 8px;">Max available: {% vendor_currency_value wallet.available_balance convert=False %}</p>
+                </div>
+                
+                <button id="payoutSubmitBtn" type="submit" class="bg-black text-white w-full py-4 rounded-xl font-bold hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed" 
+                        {% if not vendor_profile.bank_account_number or wallet.available_balance <= 0 %}disabled{% endif %}>
+                    Submit Payout Request
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function openPayoutModal() {
+        const modal = document.getElementById('payoutModal');
+        const content = modal.querySelector('.modal-content');
+        modal.style.display = 'flex';
+        setTimeout(() => {
+            modal.style.opacity = '1';
+            modal.style.pointerEvents = 'auto';
+            content.style.transform = 'translateY(0)';
+        }, 10);
+    }
+
+    function closePayoutModal() {
+        const modal = document.getElementById('payoutModal');
+        const content = modal.querySelector('.modal-content');
+        modal.style.opacity = '0';
+        modal.style.pointerEvents = 'none';
+        content.style.transform = 'translateY(20px)';
+        setTimeout(() => {
+            modal.style.display = 'none';
+        }, 300);
+    }
+
+    document.getElementById('payoutForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const errorEl = document.getElementById('payoutError');
+        const submitBtn = document.getElementById('payoutSubmitBtn');
+        errorEl.style.display = 'none';
+        errorEl.textContent = '';
+
+        const amountField = this.querySelector('input[name="amount"]');
+        const amount = amountField ? amountField.value : null;
+        if (!amount) {
+            errorEl.textContent = 'Please enter an amount.';
+            errorEl.style.display = 'block';
+            return;
+        }
+
+        submitBtn.disabled = true;
+        try {
+            const response = await fetch("{% url 'finance:request_payout' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                body: JSON.stringify({ amount }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+                const msg = (data && data.message) ? data.message : 'Failed to submit payout request.';
+                errorEl.textContent = msg;
+                errorEl.style.display = 'block';
+                submitBtn.disabled = false;
+                return;
+            }
+
+            window.location.href = "{% url 'business_partners:vendor_payout_tracking' %}";
+        } catch (err) {
+            errorEl.textContent = 'Network error. Please try again.';
+            errorEl.style.display = 'block';
+            submitBtn.disabled = false;
+        }
+    });
+
+    document.getElementById('txSearch').addEventListener('keyup', function() {
+        let filter = this.value.toUpperCase();
+        let rows = document.querySelector("#txTable tbody").rows;
+        for (let i = 0; i < rows.length; i++) {
+            let text = rows[i].textContent.toUpperCase();
+            rows[i].style.display = text.indexOf(filter) > -1 ? "" : "none";
+        }
+    });
+</script>
+{% endblock %}

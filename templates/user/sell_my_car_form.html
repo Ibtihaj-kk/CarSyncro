@@ -1,0 +1,368 @@
+{% extends 'user/base.html' %}
+
+{% block title %}{% if mode == 'edit' %}Edit Car Listing{% else %}Add Car Listing{% endif %} | CarSyncro{% endblock %}
+
+{% block page_title %}
+<h1>{% if mode == 'edit' %}Edit Car Listing{% else %}My Car{% endif %}</h1>
+<p>{% if mode == 'edit' %}Update your vehicle details for buyers.{% else %}Post your car listing in a few easy steps.{% endif %}</p>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(15,23,42,0.06); }
+    .btn-outline { border:1px solid #111827; color:#111827; border-radius:10px; padding:8px 14px; text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+    .btn-outline:hover { background:#111827; color:#fff; }
+    .sell-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .sell-form-grid .full { grid-column:1/-1; }
+    .field-wrap label { display:block; font-weight:700; margin-bottom:6px; font-size:13px; color:#374151; }
+    .field-wrap input, .field-wrap select, .field-wrap textarea {
+        width:100%; border:1px solid #d1d5db; border-radius:10px; padding:10px 12px; font-size:14px; background:#fff;
+    }
+    .field-wrap textarea { min-height:130px; }
+    .errorlist { margin:6px 0 0; padding:0; list-style:none; color:#b91c1c; font-size:12px; }
+    .helptext { display:block; margin-top:4px; color:#6b7280; font-size:12px; }
+    .section-title { grid-column:1/-1; font-size:15px; font-weight:800; color:#111827; margin:8px 0 2px; padding-top:6px; border-top:1px solid #eef2f7; }
+    @media (max-width: 860px) { .sell-form-grid { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-card">
+    <form method="post">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            {{ form.non_field_errors }}
+        {% endif %}
+
+        <div class="sell-form-grid">
+            <div class="field-wrap full">
+                <label for="{{ form.title.id_for_label }}">{{ form.title.label }} <span style="color:#dc2626;">*</span></label>
+                {{ form.title }}
+                {{ form.title.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.make.id_for_label }}">{{ form.make.label }} <span style="color:#dc2626;">*</span></label>
+                {{ form.make }}
+                {{ form.make.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.model.id_for_label }}">{{ form.model.label }} <span style="color:#dc2626;">*</span></label>
+                <select id="{{ form.model.id_for_label }}" name="{{ form.model.name }}" class="form-input">
+                    <option value="">Select Model</option>
+                    {% for model_obj in form.model.field.queryset %}
+                    <option value="{{ model_obj.id }}" {% if form.model.value|stringformat:"s" == model_obj.id|stringformat:"s" %}selected{% endif %}>{{ model_obj.name }}</option>
+                    {% endfor %}
+                </select>
+                {{ form.model.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.trim.id_for_label }}">{{ form.trim.label }}</label>
+                <select id="{{ form.trim.id_for_label }}" name="{{ form.trim.name }}" class="form-input">
+                    <option value="">Select Trim</option>
+                    {% for trim_value in form.catalog_trim_values %}
+                    <option value="{{ trim_value }}" {% if form.trim.value|stringformat:"s" == trim_value|stringformat:"s" %}selected{% endif %}>{{ trim_value }}</option>
+                    {% endfor %}
+                </select>
+                {{ form.trim.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.year.id_for_label }}">{{ form.year.label }} <span style="color:#dc2626;">*</span></label>
+                <select id="{{ form.year.id_for_label }}" name="{{ form.year.name }}" class="form-input">
+                    <option value="">Select Year</option>
+                    {% for year_value in form.catalog_year_values %}
+                    <option value="{{ year_value }}" {% if form.year.value|stringformat:"s" == year_value|stringformat:"s" %}selected{% endif %}>{{ year_value }}</option>
+                    {% endfor %}
+                </select>
+                {{ form.year.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.condition.id_for_label }}">Vehicle Type <span style="color:#dc2626;">*</span></label>
+                {{ form.condition }}
+                {{ form.condition.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.body_type.id_for_label }}">Category</label>
+                {{ form.body_type }}
+                {{ form.body_type.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.doors.id_for_label }}">{{ form.doors.label }}</label>
+                {{ form.doors }}
+                {{ form.doors.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.exterior_color.id_for_label }}">{{ form.exterior_color.label }}</label>
+                {{ form.exterior_color }}
+                {{ form.exterior_color.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.interior_color.id_for_label }}">{{ form.interior_color.label }}</label>
+                {{ form.interior_color }}
+                {{ form.interior_color.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.kilometers.id_for_label }}">{{ form.kilometers.label }}</label>
+                {{ form.kilometers }}
+                {{ form.kilometers.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.fuel_type.id_for_label }}">{{ form.fuel_type.label }} <span style="color:#dc2626;">*</span></label>
+                <select id="{{ form.fuel_type.id_for_label }}" name="{{ form.fuel_type.name }}" class="form-input">
+                    <option value="">Select Fuel Type</option>
+                    {% for option in form.fuel_type.field.queryset %}
+                    <option value="{{ option.id }}" {% if form.fuel_type.value|stringformat:"s" == option.id|stringformat:"s" %}selected{% endif %}>{{ option.name }}</option>
+                    {% endfor %}
+                </select>
+                {{ form.fuel_type.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.transmission.id_for_label }}">{{ form.transmission.label }} <span style="color:#dc2626;">*</span></label>
+                <select id="{{ form.transmission.id_for_label }}" name="{{ form.transmission.name }}" class="form-input">
+                    <option value="">Select Transmission</option>
+                    {% for option in form.transmission.field.queryset %}
+                    <option value="{{ option.id }}" {% if form.transmission.value|stringformat:"s" == option.id|stringformat:"s" %}selected{% endif %}>{{ option.name }}</option>
+                    {% endfor %}
+                </select>
+                {{ form.transmission.errors }}
+            </div>
+            <div class="section-title">Engine & Specifications</div>
+            <div class="field-wrap">
+                <label for="{{ form.engine_type.id_for_label }}">{{ form.engine_type.label }}</label>
+                <select id="{{ form.engine_type.id_for_label }}" name="{{ form.engine_type.name }}" class="form-input">
+                    <option value="">Select Engine</option>
+                    {% for engine_value in form.catalog_engine_values %}
+                    <option value="{{ engine_value }}" {% if form.engine_type.value|stringformat:"s" == engine_value|stringformat:"s" %}selected{% endif %}>{{ engine_value }}</option>
+                    {% endfor %}
+                </select>
+                {{ form.engine_type.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.engine_size.id_for_label }}">Displacement (L)</label>
+                {{ form.engine_size }}
+                {{ form.engine_size.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.horsepower.id_for_label }}">{{ form.horsepower.label }}</label>
+                {{ form.horsepower }}
+                {{ form.horsepower.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.torque.id_for_label }}">{{ form.torque.label }}</label>
+                {{ form.torque }}
+                {{ form.torque.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.drivetrain.id_for_label }}">{{ form.drivetrain.label }}</label>
+                {{ form.drivetrain }}
+                {{ form.drivetrain.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.fuel_economy_city.id_for_label }}">Fuel Economy City</label>
+                {{ form.fuel_economy_city }}
+                {{ form.fuel_economy_city.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.fuel_economy_highway.id_for_label }}">Fuel Economy Highway</label>
+                {{ form.fuel_economy_highway }}
+                {{ form.fuel_economy_highway.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.top_speed.id_for_label }}">Top Speed</label>
+                {{ form.top_speed }}
+                {{ form.top_speed.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.acceleration_0_60.id_for_label }}">Acceleration 0-60</label>
+                {{ form.acceleration_0_60 }}
+                {{ form.acceleration_0_60.errors }}
+            </div>
+            <div class="section-title">Listing & Location</div>
+            <div class="field-wrap">
+                <label for="{{ form.price.id_for_label }}">{{ form.price.label }} <span style="color:#dc2626;">*</span></label>
+                {{ form.price }}
+                {{ form.price.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>
+                {{ form.status }}
+                {{ form.status.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.location_country.id_for_label }}">{{ form.location_country.label }} <span style="color:#dc2626;">*</span></label>
+                <select id="id_location_country" name="location_country">
+                    <option value="">Select Country</option>
+                    <option value="AE">United Arab Emirates</option>
+                    <option value="SA">Saudi Arabia</option>
+                    <option value="QA">Qatar</option>
+                    <option value="OM">Oman</option>
+                    <option value="BH">Bahrain</option>
+                    <option value="PK">Pakistan</option>
+                </select>
+                {{ form.location_country.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.location_city.id_for_label }}">{{ form.location_city.label }} <span style="color:#dc2626;">*</span></label>
+                <select id="id_location_city" name="location_city">
+                    <option value="">Select City</option>
+                </select>
+                {{ form.location_city.errors }}
+            </div>
+            <div class="field-wrap">
+                <label for="{{ form.location_state.id_for_label }}">{{ form.location_state.label }}</label>
+                {{ form.location_state }}
+                {{ form.location_state.errors }}
+            </div>
+            
+            <div class="field-wrap">
+                <label for="{{ form.vin.id_for_label }}">{{ form.vin.label }}</label>
+                {{ form.vin }}
+                {{ form.vin.errors }}
+            </div>
+            <div class="field-wrap full">
+                <label for="{{ form.description.id_for_label }}">{{ form.description.label }} <span style="color:#dc2626;">*</span></label>
+                {{ form.description }}
+                {{ form.description.errors }}
+            </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px; flex-wrap:wrap;">
+            <a href="{% url 'users:sell-my-car-list' %}" class="btn-outline">Cancel</a>
+            <button type="submit" class="btn-black">
+                {% if mode == 'edit' %}<i class="fas fa-save"></i> Update Listing{% else %}<i class="fas fa-check"></i> Publish Listing{% endif %}
+            </button>
+        </div>
+    </form>
+</div>
+{{ form.catalog_model_options_by_make_id|json_script:"sell-car-model-options-data" }}
+{{ form.catalog_model_details_by_make_id|json_script:"sell-car-model-details-data" }}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const countrySelect = document.getElementById('id_location_country');
+        const citySelect = document.getElementById('id_location_city');
+        const makeSelect = document.getElementById('{{ form.make.id_for_label }}');
+        const modelSelect = document.getElementById('{{ form.model.id_for_label }}');
+        const yearSelect = document.getElementById('{{ form.year.id_for_label }}');
+        const trimSelect = document.getElementById('{{ form.trim.id_for_label }}');
+        const engineSelect = document.getElementById('{{ form.engine_type.id_for_label }}');
+
+        const countryCityMap = {
+            AE: ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain', 'Al Ain'],
+            SA: ['Riyadh', 'Jeddah', 'Dammam', 'Mecca', 'Medina', 'Khobar', 'Tabuk', 'Abha'],
+            QA: ['Doha', 'Al Rayyan', 'Al Wakrah', 'Umm Salal', 'Al Khor'],
+            OM: ['Muscat', 'Salalah', 'Sohar', 'Nizwa', 'Sur'],
+            BH: ['Manama', 'Riffa', 'Muharraq', 'Hamad Town', 'Aali'],
+            PK: ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar'],
+        };
+
+        const prefillCountry = '{{ form.location_country.value|default_if_none:"" }}';
+        const prefillCity = '{{ form.location_city.value|default_if_none:"" }}';
+
+        const setCities = (countryCode, selectedCity = '') => {
+            const cities = countryCityMap[countryCode] || [];
+            citySelect.innerHTML = '<option value="">Select City</option>';
+            cities.forEach((cityName) => {
+                const option = document.createElement('option');
+                option.value = cityName;
+                option.textContent = cityName;
+                if (selectedCity && selectedCity.toLowerCase() === cityName.toLowerCase()) {
+                    option.selected = true;
+                }
+                citySelect.appendChild(option);
+            });
+        };
+
+        if (countrySelect && citySelect) {
+            if (prefillCountry) {
+                countrySelect.value = prefillCountry;
+            }
+            setCities(countrySelect.value, prefillCity);
+
+            countrySelect.addEventListener('change', function() {
+                setCities(this.value);
+            });
+        }
+
+        const modelOptionsScript = document.getElementById('sell-car-model-options-data');
+        const modelDetailsScript = document.getElementById('sell-car-model-details-data');
+        let modelOptionsByMake = {};
+        let modelDetailsByMake = {};
+
+        try {
+            modelOptionsByMake = modelOptionsScript ? JSON.parse(modelOptionsScript.textContent || '{}') : {};
+        } catch (e) {
+            modelOptionsByMake = {};
+        }
+
+        try {
+            modelDetailsByMake = modelDetailsScript ? JSON.parse(modelDetailsScript.textContent || '{}') : {};
+        } catch (e) {
+            modelDetailsByMake = {};
+        }
+
+        const refillSelect = (selectElement, values, placeholder, selectedValue) => {
+            if (!selectElement) return;
+            const selectedNormalized = String(selectedValue || '').trim().toLowerCase();
+            selectElement.innerHTML = '';
+            const placeholderOption = document.createElement('option');
+            placeholderOption.value = '';
+            placeholderOption.textContent = placeholder;
+            selectElement.appendChild(placeholderOption);
+
+            (values || []).forEach((value) => {
+                const option = document.createElement('option');
+                if (typeof value === 'object') {
+                    option.value = value.id;
+                    option.textContent = value.name;
+                    if (selectedNormalized && selectedNormalized === String(value.id).trim().toLowerCase()) {
+                        option.selected = true;
+                    }
+                } else {
+                    const text = String(value || '').trim();
+                    if (!text) return;
+                    option.value = text;
+                    option.textContent = text;
+                    if (selectedNormalized && selectedNormalized === text.toLowerCase()) {
+                        option.selected = true;
+                    }
+                }
+                selectElement.appendChild(option);
+            });
+        };
+
+        const updateModelOptions = (selectedModel = '') => {
+            if (!makeSelect || !modelSelect) return;
+            const models = modelOptionsByMake[makeSelect.value] || [];
+            refillSelect(modelSelect, models, 'Select Model', selectedModel);
+        };
+
+        const updateModelDependentOptions = (selectedYear = '', selectedTrim = '', selectedEngine = '') => {
+            if (!makeSelect || !modelSelect) return;
+            const makeDetails = modelDetailsByMake[makeSelect.value] || {};
+            const details = makeDetails[modelSelect.value] || { years: [], trims: [], engines: [] };
+            refillSelect(yearSelect, details.years || [], 'Select Year', selectedYear);
+            refillSelect(trimSelect, details.trims || [], 'Select Trim', selectedTrim);
+            refillSelect(engineSelect, details.engines || [], 'Select Engine', selectedEngine);
+        };
+
+        if (makeSelect && modelSelect && yearSelect && trimSelect && engineSelect) {
+            const initialModel = modelSelect.value;
+            const initialYear = yearSelect.value;
+            const initialTrim = trimSelect.value;
+            const initialEngine = engineSelect.value;
+
+            updateModelOptions(initialModel);
+            updateModelDependentOptions(initialYear, initialTrim, initialEngine);
+
+            makeSelect.addEventListener('change', function() {
+                updateModelOptions('');
+                updateModelDependentOptions('', '', '');
+            });
+
+            modelSelect.addEventListener('change', function() {
+                updateModelDependentOptions('', '', '');
+            });
+        }
+    });
+</script>
+{% endblock %}

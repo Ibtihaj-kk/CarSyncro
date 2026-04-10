@@ -1,0 +1,271 @@
+{% extends 'admin_panel/base.html' %}
+{% load vendor_currency %}
+{% block header_title %}Commission Rules<!-- Edit Rule Modal -->
+<div id="editRuleModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-lg mx-4">
+        <h3 class="text-lg font-bold mb-4">Edit Commission Rule</h3>
+        <form id="editRuleForm" method="POST" action="">
+            {% csrf_token %}
+            <div class="grid grid-cols-2 gap-4">
+                <div class="col-span-2">
+                    <label class="block text-sm font-bold mb-2">Rule Name</label>
+                    <input type="text" name="name" id="edit_name" required class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Category</label>
+                    <input type="text" name="category" id="edit_category" class="w-full px-4 py-2 border rounded-xl"
+                        placeholder="Leave empty for all">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Commission Type</label>
+                    <select name="commission_type" id="edit_commission_type" class="w-full px-4 py-2 border rounded-xl">
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed_amount">Fixed Amount</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Rate (% / {% vendor_currency_symbol %})</label>
+                    <input type="number" name="commission_rate" id="edit_commission_rate" step="0.01" required
+                        class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Min Amount ({% vendor_currency_symbol %})</label>
+                    <input type="number" name="min_amount" id="edit_min_amount" step="0.01" class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Max Amount ({% vendor_currency_symbol %})</label>
+                    <input type="number" name="max_amount" id="edit_max_amount" step="0.01" class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" name="applies_to_all_vendors" id="edit_applies_to_all_vendors" class="w-4 h-4 mr-2">
+                    <label class="text-sm font-medium">Applies to All Vendors</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" name="is_active" id="edit_is_active" class="w-4 h-4 mr-2">
+                    <label class="text-sm font-medium">Active</label>
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-sm font-bold mb-2">Description</label>
+                    <textarea name="description" id="edit_description" rows="2" class="w-full px-4 py-2 border rounded-xl"></textarea>
+                </div>
+            </div>
+            <div class="flex gap-3 justify-end mt-6">
+                <button type="button" onclick="document.getElementById('editRuleModal').classList.add('hidden')"
+                    class="px-4 py-2 border rounded-xl font-medium">Cancel</button>
+                <button type="submit" class="px-6 py-2 bg-black text-white rounded-xl font-bold">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function editRule(id, updateUrl, name, category, type, rate, min, max, desc, active, allVendors) {
+    const form = document.getElementById('editRuleForm');
+    form.action = updateUrl;
+    
+    document.getElementById('edit_name').value = name;
+    document.getElementById('edit_category').value = category;
+    document.getElementById('edit_commission_type').value = type;
+    document.getElementById('edit_commission_rate').value = rate;
+    document.getElementById('edit_min_amount').value = min;
+    document.getElementById('edit_max_amount').value = max;
+    document.getElementById('edit_description').value = desc;
+    document.getElementById('edit_is_active').checked = active;
+    document.getElementById('edit_applies_to_all_vendors').checked = allVendors;
+    
+    document.getElementById('editRuleModal').classList.remove('hidden');
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<!-- Statistics -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <a href="?status=&scope={% for key, value in preserved_query_params %}{% if key != 'status' and key != 'scope' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-white p-5 rounded-2xl border border-gray-200 shadow-sm hover:shadow-md hover:border-gray-300 transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-xs font-bold text-gray-400 uppercase">Total Rules</p>
+                <h3 class="text-2xl font-extrabold text-gray-900 mt-1">{{ commission_stats.total_rules|default:"0" }}
+                </h3>
+            </div>
+            <div class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i class="fas fa-list-alt"></i></div>
+        </div>
+    </a>
+    <a href="?status=active{% for key, value in preserved_query_params %}{% if key != 'status' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-green-50 p-5 rounded-2xl border border-green-200 hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-xs font-bold text-green-600 uppercase">Active</p>
+                <h3 class="text-2xl font-extrabold text-green-700 mt-1">{{ commission_stats.active_rules|default:"0" }}
+                </h3>
+            </div>
+            <div class="p-2 bg-green-100 text-green-600 rounded-lg"><i class="fas fa-check-circle"></i></div>
+        </div>
+    </a>
+    <a href="?scope=vendor_specific{% for key, value in preserved_query_params %}{% if key != 'scope' %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
+        class="block bg-purple-50 p-5 rounded-2xl border border-purple-200 hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-xs font-bold text-purple-600 uppercase">Vendor-Specific</p>
+                <h3 class="text-2xl font-extrabold text-purple-700 mt-1">{{ commission_stats.vendor_specific_rules|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-purple-100 text-purple-600 rounded-lg"><i class="fas fa-user-tag"></i></div>
+        </div>
+    </a>
+</div>
+
+<div class="flex gap-4 mb-6">
+    <a href="{% url 'admin_panel:payment_management' %}" class="text-blue-600 hover:underline text-sm font-medium">
+        <i class="fas fa-arrow-left mr-1"></i> Back to Payments
+    </a>
+    <button onclick="document.getElementById('addRuleModal').classList.remove('hidden')"
+        class="ml-auto bg-black text-white px-6 py-2 rounded-xl text-sm font-bold hover:bg-gray-800">
+        <i class="fas fa-plus mr-2"></i> Add Commission Rule
+    </button>
+</div>
+
+<div class="bg-white rounded-2xl border shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-gray-50 text-xs uppercase font-bold text-gray-500">
+                <tr>
+                    <th class="px-6 py-4">Rule Name</th>
+                    <th class="px-6 py-4">Category</th>
+                    <th class="px-6 py-4">Type</th>
+                    <th class="px-6 py-4">Rate</th>
+                    <th class="px-6 py-4">Amount Range</th>
+                    <th class="px-6 py-4">Status</th>
+                    <th class="px-6 py-4 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                {% for rule in commission_rules %}
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4">
+                        <p class="font-bold">{{ rule.name }}</p>
+                        <p class="text-xs text-gray-500">{{ rule.description|truncatechars:40 }}</p>
+                    </td>
+                    <td class="px-6 py-4">{{ rule.category|default:"All" }}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-1 rounded text-xs font-bold
+                            {% if rule.commission_type == 'percentage' %}bg-blue-100 text-blue-700
+                            {% else %}bg-gray-100 text-gray-700{% endif %}">
+                            {{ rule.commission_type|title }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 font-bold">
+                        {% if rule.commission_type == 'percentage' %}
+                        {{ rule.commission_rate }}%
+                        {% else %}
+                        {% vendor_currency rule.commission_rate|default:0 %}
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-gray-500">
+                        {% if rule.min_amount or rule.max_amount %}
+                        {% vendor_currency rule.min_amount|default:0 %} - {% if rule.max_amount %}{% vendor_currency rule.max_amount %}{% else %}∞{% endif %}
+                        {% else %}
+                        No limit
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4">
+                        <span
+                            class="px-2 py-1 rounded-full text-xs font-bold {% if rule.is_active %}bg-green-100 text-green-700{% else %}bg-red-100 text-red-700{% endif %}">
+                            {% if rule.is_active %}Active{% else %}Inactive{% endif %}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <form method="POST" action="{% url 'admin_panel:toggle_commission_rule' rule.id %}"
+                            class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="text-gray-400 hover:text-black mx-1" title="Toggle">
+                                <i
+                                    class="fas {% if rule.is_active %}fa-toggle-on text-green-500{% else %}fa-toggle-off{% endif %}"></i>
+                            </button>
+                        </form>
+                        <button onclick="editRule('{{ rule.id }}', '{% url 'admin_panel:update_commission_rule' rule.id %}', '{{ rule.name|escapejs }}', '{{ rule.category|default:''|escapejs }}', '{{ rule.commission_type }}', '{{ rule.edit_commission_rate }}', '{{ rule.edit_min_amount }}', '{{ rule.edit_max_amount|default:'' }}', '{{ rule.description|escapejs }}', {{ rule.is_active|yesno:'true,false' }}, {{ rule.applies_to_all_vendors|yesno:'true,false' }})"
+                            class="text-gray-400 hover:text-black mx-1" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <form method="POST" action="{% url 'admin_panel:delete_commission_rule' rule.id %}"
+                            class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="text-gray-400 hover:text-red-600 mx-1" title="Delete"
+                                onclick="return confirm('Delete this rule?')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                        <i class="fas fa-percentage text-4xl mb-4 text-gray-300"></i>
+                        <p>No commission rules configured</p>
+                        <p class="text-xs mt-1">Add your first rule to start earning commissions</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Rule Modal -->
+<div id="addRuleModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-lg mx-4">
+        <h3 class="text-lg font-bold mb-4">Add Commission Rule</h3>
+        <form method="POST" action="{% url 'admin_panel:create_commission_rule' %}">
+            {% csrf_token %}
+            <div class="grid grid-cols-2 gap-4">
+                <div class="col-span-2">
+                    <label class="block text-sm font-bold mb-2">Rule Name</label>
+                    <input type="text" name="name" required class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Category</label>
+                    <input type="text" name="category" class="w-full px-4 py-2 border rounded-xl"
+                        placeholder="Leave empty for all">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Commission Type</label>
+                    <select name="commission_type" class="w-full px-4 py-2 border rounded-xl">
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed_amount">Fixed Amount</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Rate (% / {% vendor_currency_symbol %})</label>
+                    <input type="number" name="commission_rate" step="0.01" required
+                        class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Min Amount ({% vendor_currency_symbol %})</label>
+                    <input type="number" name="min_amount" step="0.01" class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-2">Max Amount ({% vendor_currency_symbol %})</label>
+                    <input type="number" name="max_amount" step="0.01" class="w-full px-4 py-2 border rounded-xl">
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" name="applies_to_all_vendors" checked class="w-4 h-4 mr-2">
+                    <label class="text-sm font-medium">Applies to All Vendors</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" name="is_active" checked class="w-4 h-4 mr-2">
+                    <label class="text-sm font-medium">Active</label>
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-sm font-bold mb-2">Description</label>
+                    <textarea name="description" rows="2" class="w-full px-4 py-2 border rounded-xl"></textarea>
+                </div>
+            </div>
+            <div class="flex gap-3 justify-end mt-6">
+                <button type="button" onclick="document.getElementById('addRuleModal').classList.add('hidden')"
+                    class="px-4 py-2 border rounded-xl font-medium">Cancel</button>
+                <button type="submit" class="px-6 py-2 bg-black text-white rounded-xl font-bold">Add Rule</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

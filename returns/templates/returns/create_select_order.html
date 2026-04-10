@@ -1,0 +1,76 @@
+
+{% extends 'user/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}Start a Return | CarSyncro{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center mb-5">
+        <div class="col-md-8 text-center">
+            <h2 class="fw-bold mb-2">Start a Return</h2>
+            <p class="text-muted">Select an order below to proceed with your return request.</p>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <!-- B2C Orders (Retail/E-commerce) -->
+            <div class="mb-5">
+                <h5 class="fw-bold mb-3 d-flex align-items-center">
+                    <i class="fas fa-shopping-bag me-2 text-muted"></i> My Personal Orders
+                </h5>
+                {% if b2c_orders %}
+                    <div class="list-group shadow-sm rounded-4 overflow-hidden border-0">
+                        {% for order in b2c_orders %}
+                            <a href="{% url 'returns:create_request' order.id %}?type=order" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-4 border-light border-bottom">
+                                <div>
+                                    <div class="d-flex align-items-center mb-1">
+                                        <h6 class="fw-bold mb-0 me-2">Order #{{ order.order_number }}</h6>
+                                        <span class="badge bg-light text-dark border rounded-pill">{{ order.items.count }} items</span>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Placed on {{ order.created_at|date:"M d, Y" }}</p>
+                                    <span class="fw-medium text-dark">{{ order.currency }} {{ order.total_price }}</span>
+                                </div>
+                                <span class="btn btn-outline-dark rounded-pill btn-sm px-3">Select <i class="fas fa-chevron-right ms-1"></i></span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="card border-0 shadow-sm rounded-4 p-4 text-center bg-light">
+                        <p class="text-muted mb-0">No eligible personal orders found.</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- B2B Orders (Procurement) -->
+            {% if b2b_orders %}
+                <div>
+                    <h5 class="fw-bold mb-3 d-flex align-items-center">
+                        <i class="fas fa-building me-2 text-muted"></i> My Business Orders (Procurement)
+                    </h5>
+                    <div class="list-group shadow-sm rounded-4 overflow-hidden border-0">
+                        {% for order in b2b_orders %}
+                            <a href="{% url 'returns:create_request' order.id %}?type=po" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-4 border-light border-bottom">
+                                <div>
+                                    <div class="d-flex align-items-center mb-1">
+                                        <h6 class="fw-bold mb-0 me-2">PO #{{ order.po_number }}</h6>
+                                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill">Procurement</span>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Issued on {{ order.created_at|date:"M d, Y" }}</p>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="fw-medium text-dark">{% vendor_currency_value order.total_amount from_currency=order.currency %}</span>
+                                        <span class="text-muted small"><i class="fas fa-user-tag me-1"></i> {{ order.buyer.name }}</span>
+                                    </div>
+                                </div>
+                                <span class="btn btn-outline-dark rounded-pill btn-sm px-3">Select PO <i class="fas fa-chevron-right ms-1"></i></span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

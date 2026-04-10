@@ -1,0 +1,1149 @@
+{% load vendor_currency %}
+<form id="add-part-form" method="post" enctype="multipart/form-data" novalidate {% if is_edit %} action="{{ action_url }}" {% else
+    %} hx-post="{% url 'business_partners:vendor_part_create_htmx' %}" hx-target="#form-container" hx-swap="innerHTML"
+    hx-indicator="#loading-indicator" {% endif %} class="space-y-6">
+    {% csrf_token %}
+    {{ form.status.as_hidden }}
+    {{ form.is_active }}
+
+    <!-- HTMX Response Container -->
+    <div id="form-response" class="mb-4">
+        {% if form.errors %}
+        <div class="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-sm animate-pulse" role="alert">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <i class="fas fa-exclamation-circle text-red-500"></i>
+                </div>
+                <div class="ml-3">
+                    <p class="font-bold text-sm">Please correct the following errors:</p>
+                    <ul class="mt-2 list-disc list-inside text-sm space-y-1">
+                        {% for field, errors in form.errors.items %}
+                        {% for error in errors %}
+                        <li><span class="font-medium">{{ field|title }}:</span> {{ error }}</li>
+                        {% endfor %}
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loading-indicator"
+        class="hidden fixed top-4 right-4 z-50 bg-white border-l-4 border-blue-500 text-blue-700 p-4 rounded-lg shadow-xl flex items-center transition-all duration-300">
+        <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500 mr-3"></div>
+        <span class="font-medium">Saving part...</span>
+    </div>
+
+    <!-- General Tab -->
+    <div id="tab-general" class="tab-content active">
+        <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+            <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                <i class="fas fa-info-circle mr-2 text-gray-400"></i> Core Product Data
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {% with config=field_configs.parts_number %}
+                {% if not config or config.is_visible %}
+                <div class="md:col-span-2">
+                    <label for="{{ form.parts_number.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Parts Number (Internal)" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.parts_number }}
+                    {% if vendor_catalog_items %}
+                    {{ vendor_catalog_items|json_script:"vendor-catalog-items" }}
+                    {% endif %}
+                    {% if form.parts_number.errors %}
+                    <p class="text-red-500 text-xs mt-1">{{ form.parts_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.sku %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.sku.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"SKU" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.sku }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.name %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.name.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Name" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.name }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.material_description %}
+                {% if not config or config.is_visible %}
+                <div class="md:col-span-2">
+                    <label for="{{ form.material_description.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Material Description (English)" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.material_description }}
+                    {% if form.material_description.errors %}
+                    <p class="text-red-500 text-xs mt-1">{{ form.material_description.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.material_description_ar %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.material_description_ar.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Material Description (Arabic)" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.material_description_ar }}
+                    {% if form.material_description_ar.errors %}
+                    <p class="text-red-500 text-xs mt-1">{{ form.material_description_ar.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.manufacturer_part_number %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.manufacturer_part_number.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Manufacturer Part No." }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.manufacturer_part_number }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.manufacturer_oem_number %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.manufacturer_oem_number.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Manufacturer OEM Number" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.manufacturer_oem_number }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.old_material_number %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.old_material_number.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Old Material Number" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.old_material_number }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.material_type %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.material_type.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Material Type" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.material_type }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.material_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.material_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Material Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.material_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.external_material_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.external_material_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"External Material Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.external_material_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.division %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.division.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Division" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.division }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.industry_sector %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.industry_sector.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Industry Sector" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.industry_sector }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.category %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.category.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Category" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.category }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.brand %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.brand.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Make" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.brand }}
+                </div>
+                {% endif %}
+                {% endwith %}
+            </div>
+
+            <!-- Pricing & Classification Section -->
+            <div class="mt-8 pt-6 border-t border-gray-100">
+                <label class="block text-sm font-bold text-gray-700 uppercase mb-3">Purchase Price</label>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    {% with config=field_configs.moving_average_price %}
+                    {% if not config or config.is_visible %}
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">
+                            {{ config.label|default:"Purchase Price" }}
+                            {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                        </label>
+                        {{ form.moving_average_price }}
+                    </div>
+                    {% endif %}
+                    {% endwith %}
+                </div>
+
+                <div class="mt-6">
+                    <label class="block text-sm font-bold text-gray-700 uppercase mb-3">Sales Price</label>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                        {% with config=field_configs.price %}
+                        {% if not config or config.is_visible %}
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">
+                                {{ config.label|default:"Wholesale Price" }}
+                                {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                            </label>
+                            {{ form.price }}
+                        </div>
+                        {% endif %}
+                        {% endwith %}
+
+                        {% with config=field_configs.standard_price %}
+                        {% if not config or config.is_visible %}
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">
+                                {{ config.label|default:"Retail Price" }}
+                                {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                            </label>
+                            {{ form.standard_price }}
+                        </div>
+                        {% endif %}
+                        {% endwith %}
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">Currency <span
+                                    class="text-red-500">*</span></label>
+                            <select name="original_currency" id="id_original_currency"
+                                class="form-select w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                {% if not vendor_profile.preferred_currency %}
+                                <option value="" disabled selected>Select Currency</option>
+                                {% endif %}
+                                {% for currency in available_currencies %}
+                                <option value="{{ currency.code }}" 
+                                    {% if vendor_profile.preferred_currency == currency.code or currency.code == 'AED' and not vendor_profile.preferred_currency %}selected{% endif %}>
+                                    {{ currency.code }} - {{ currency.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        {% with config=field_configs.quantity %}
+                        {% if not config or config.is_visible %}
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">
+                                {{ config.label|default:"Quantity" }}
+                                {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                            </label>
+                            {{ form.quantity }}
+                        </div>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pricing Tab -->
+    <div id="tab-pricing" class="tab-content">
+        <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+            <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                <i class="fas fa-tag mr-2 text-gray-400"></i> Financial & Sales Data
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Profit Margin</label>
+                    <div id="profit-margin-display"
+                        class="flex items-center px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-700 font-medium h-[38px]">
+                        <span>-- %</span>
+                    </div>
+                </div>
+
+                {% with config=field_configs.price_unit_peinh %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.price_unit_peinh.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Price Unit (PEINH)" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.price_unit_peinh }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.valuation_class %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.valuation_class.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Valuation Class" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.valuation_class }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.valuation_category %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.valuation_category.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Valuation Category" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.valuation_category }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.price_control_indicator %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.price_control_indicator.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Price Control Indicator" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.price_control_indicator }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.sales_organization %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.sales_organization.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Sales Organization" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.sales_organization }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.distribution_channel %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.distribution_channel.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Distribution Channel" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.distribution_channel }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.profit_center %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.profit_center.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Profit Center" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.profit_center }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.tax_classification_material %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.tax_classification_material.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Tax Classification" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.tax_classification_material }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.account_assignment_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.account_assignment_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Acct. Assignment Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.account_assignment_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.item_category_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.item_category_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Item Category Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.item_category_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.general_item_category_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.general_item_category_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"General Item Category Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.general_item_category_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.material_pricing_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.material_pricing_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Material Pricing Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.material_pricing_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Logistics Tab -->
+    <div id="tab-logistics" class="tab-content">
+        <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+            <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                <i class="fas fa-truck mr-2 text-gray-400"></i> Inventory & Shipping Specs
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                {% with config=field_configs.plant %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.plant.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Plant" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.plant }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.warehouse_number %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.warehouse_number.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Warehouse No." }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.warehouse_number }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.storage_bin %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.storage_bin.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Storage Bin" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.storage_bin }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.base_unit_of_measure %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.base_unit_of_measure.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Base Unit of Measure" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.base_unit_of_measure }}
+                    {% if form.base_unit_of_measure.errors %}
+                    <p class="text-red-500 text-xs mt-1">{{ form.base_unit_of_measure.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.gross_weight %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.gross_weight.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Gross Weight" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.gross_weight }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.net_weight %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.net_weight.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Net Weight" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.net_weight }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.size_dimensions %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.size_dimensions.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Size / Dimensions" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.size_dimensions }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.weight_of_unit %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.weight_of_unit.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Weight of Unit" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.weight_of_unit }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.weight %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.weight.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Weight" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.weight }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.dimensions %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.dimensions.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Dimensions" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.dimensions }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.warranty_period %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.warranty_period.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Warranty Period" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.warranty_period }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.minimum_order_quantity %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.minimum_order_quantity.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Min. Order Qty" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.minimum_order_quantity }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.transportation_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.transportation_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Transportation Grp" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.transportation_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.loading_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.loading_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Loading Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.loading_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.abc_indicator %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.abc_indicator.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"ABC Indicator" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.abc_indicator }}
+                </div>
+                {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Planning Tab -->
+    <div id="tab-planning" class="tab-content">
+        <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+            <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                <i class="fas fa-calendar-alt mr-2 text-gray-400"></i> Material Requirements Planning
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {% with config=field_configs.inventory_threshold %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.inventory_threshold.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Low Stock Alert Threshold" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.inventory_threshold }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.mrp_type %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.mrp_type.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"MRP Type" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.mrp_type }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.mrp_controller %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.mrp_controller.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"MRP Controller" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.mrp_controller }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.mrp_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.mrp_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"MRP Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.mrp_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.procurement_type %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.procurement_type.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Procurement Type" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.procurement_type }}
+                    {% if form.procurement_type.errors %}<p class="text-red-500 text-xs mt-1">{{
+                        form.procurement_type.errors.0 }}</p>{% endif %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.reorder_point %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.reorder_point.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Reorder Point" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.reorder_point }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.safety_stock %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.safety_stock.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Safety Stock" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.safety_stock }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.minimum_safety_stock %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.minimum_safety_stock.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Min. Safety Stock" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.minimum_safety_stock }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.planned_delivery_time_days %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.planned_delivery_time_days.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Planned Delivery Time" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.planned_delivery_time_days }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.goods_receipt_processing_time_days %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.goods_receipt_processing_time_days.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"GR Processing Time" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.goods_receipt_processing_time_days }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.total_replenishment_lead_time %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.total_replenishment_lead_time.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Total Replenish Lead Time" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.total_replenishment_lead_time }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.purchasing_group %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.purchasing_group.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Purchasing Group" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.purchasing_group }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.lot_size %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.lot_size.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Lot Size" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.lot_size }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.availability_check %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.availability_check.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Availability Check" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.availability_check }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.forecast_model %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.forecast_model.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Forecast Model" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.forecast_model }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.period_indicator %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.period_indicator.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Period Indicator" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.period_indicator }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.historical_periods %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.historical_periods.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Historical Periods" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.historical_periods }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.forecast_periods %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.forecast_periods.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Forecast Periods" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.forecast_periods }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.initialization_indicator %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.initialization_indicator.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Initialization Indicator" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.initialization_indicator }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                {% with config=field_configs.expiration_xchpf %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.expiration_xchpf.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Expiration" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.expiration_xchpf }}
+                </div>
+                {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Fitment Tab -->
+    <div id="tab-fitment" class="tab-content">
+        <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+            <h3 class="text-lg font-bold text-gray-900 mb-6 pb-2 border-b flex items-center">
+                <i class="fas fa-images mr-2 text-gray-400"></i> Media & Vehicle Compatibility
+            </h3>
+
+            <div class="mb-8">
+                <label class="block text-sm font-bold text-gray-700 mb-2 uppercase">Product Images</label>
+
+                {% if form.instance.image %}
+                <div class="mb-4">
+                    <p class="text-xs font-medium text-gray-500 mb-2">Current Image:</p>
+                    <img src="{{ form.instance.image.url }}" alt="Current Part Image"
+                        class="h-32 w-auto object-cover rounded border border-gray-200">
+                </div>
+                {% endif %}
+
+                <div
+                    class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:bg-gray-50 transition cursor-pointer">
+                    <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                    <p class="text-sm font-medium text-gray-900">Click to upload or drag and drop</p>
+                    <p class="text-xs text-gray-500">SVG, PNG, JPG or GIF (MAX. 800x400px)</p>
+                </div>
+                <!-- Image field logic if needed -->
+                <div class="mt-2">
+                    {{ form.image }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                {% with config=field_configs.image_url %}
+                {% if not config or config.is_visible %}
+                <div>
+                    <label for="{{ form.image_url.id_for_label }}"
+                        class="block text-sm font-semibold text-gray-700 mb-1">
+                        {{ config.label|default:"Image URL" }}
+                        {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                    </label>
+                    {{ form.image_url }}
+                </div>
+                {% endif %}
+                {% endwith %}
+            </div>
+
+            {% with config=field_configs.description %}
+            {% if not config or config.is_visible %}
+            <div class="mb-8">
+                <label for="{{ form.description.id_for_label }}"
+                    class="block text-sm font-semibold text-gray-700 mb-1">
+                    {{ config.label|default:"Description" }}
+                    {% if config.is_required %}<span class="text-red-500">*</span>{% endif %}
+                </label>
+                {{ form.description }}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            <!-- Vehicle Compatibility Section Placeholder -->
+            <div class="opacity-50">
+                <div class="flex justify-between items-center mb-4">
+                    <label class="block text-sm font-bold text-gray-700 uppercase">Compatible Vehicles</label>
+                    <button type="button" class="text-sm text-blue-600 font-bold hover:underline" disabled><i
+                            class="fas fa-plus mr-1"></i> Add Vehicle</button>
+                </div>
+                <p class="text-sm text-gray-500 italic">Vehicle compatibility features are coming soon.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preserve Tab State -->
+    <script>
+        // Re-initialize tabs if needed
+        if (typeof switchTab === 'function') {
+            // find active tab
+            const activeTab = document.querySelector('.tab-content.active');
+            if (activeTab) {
+                // ensure button is active
+                const tabId = activeTab.id.replace('tab-', '');
+                switchTab(tabId);
+            }
+        }
+
+        function updateProfitMarginDisplay() {
+            const container = document.getElementById('profit-margin-display');
+            if (!container) return;
+
+            const purchaseInput = document.getElementById('id_moving_average_price');
+            const wholesaleInput = document.getElementById('id_price');
+            const retailInput = document.getElementById('id_standard_price');
+
+            const cost = purchaseInput ? parseFloat(purchaseInput.value) : NaN;
+            const wholesale = wholesaleInput ? parseFloat(wholesaleInput.value) : NaN;
+            const retail = retailInput ? parseFloat(retailInput.value) : NaN;
+
+            const selling = Number.isFinite(wholesale) && wholesale > 0 ? wholesale : (Number.isFinite(retail) && retail > 0 ? retail : NaN);
+
+            if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(selling) || selling <= 0) {
+                container.innerHTML = '<span>-- %</span>';
+                return;
+            }
+
+            const margin = ((selling - cost) / selling) * 100;
+            const text = `${margin.toFixed(1)}%`;
+            container.innerHTML = `<span>${text}</span>`;
+        }
+
+        function bindProfitMarginEvents() {
+            const purchaseInput = document.getElementById('id_moving_average_price');
+            const wholesaleInput = document.getElementById('id_price');
+            const retailInput = document.getElementById('id_standard_price');
+
+            if (purchaseInput) purchaseInput.addEventListener('input', updateProfitMarginDisplay);
+            if (wholesaleInput) wholesaleInput.addEventListener('input', updateProfitMarginDisplay);
+            if (retailInput) retailInput.addEventListener('input', updateProfitMarginDisplay);
+            updateProfitMarginDisplay();
+        }
+
+        bindProfitMarginEvents();
+
+        function bindPlantLocationEvents() {
+            const plantSelect = document.getElementById('id_plant');
+            const storageLocationSelect = document.getElementById('id_storage_location');
+            const warehouseSelect = document.getElementById('id_warehouse_number');
+
+            if (plantSelect) {
+                plantSelect.addEventListener('change', function() {
+                    const plantId = this.value;
+                    if (plantId) {
+                        if (storageLocationSelect) {
+                            fetch(`{% url 'business_partners:get_storage_locations' %}?plant_id=${plantId}`)
+                                .then(response => response.text())
+                                .then(html => {
+                                    storageLocationSelect.innerHTML = html;
+                                });
+                        }
+                        if (warehouseSelect) {
+                            fetch(`{% url 'business_partners:get_warehouses' %}?plant_id=${plantId}`)
+                                .then(response => response.text())
+                                .then(html => {
+                                    warehouseSelect.innerHTML = html;
+                                });
+                        }
+                    } else {
+                        if (storageLocationSelect) storageLocationSelect.innerHTML = '<option value="">Select Storage Location</option>';
+                        if (warehouseSelect) warehouseSelect.innerHTML = '<option value="">Select Warehouse Number</option>';
+                    }
+                });
+            }
+        }
+
+        bindPlantLocationEvents();
+
+        document.body.addEventListener('htmx:afterSwap', function () {
+            bindProfitMarginEvents();
+            bindPlantLocationEvents();
+        });
+    </script>
+
+</form>

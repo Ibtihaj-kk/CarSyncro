@@ -1,0 +1,224 @@
+{% extends 'admin_panel/base.html' %}
+{% block header_title %}Vendor Details{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="{% url 'admin_panel:vendor_management' %}" class="text-blue-600 hover:underline text-sm">
+        <i class="fas fa-arrow-left mr-2"></i>Back to Vendor Management
+    </a>
+</div>
+
+<!-- Vendor Header -->
+<div class="bg-white rounded-2xl border shadow-sm p-6 mb-6">
+    <div class="flex flex-col md:flex-row justify-between items-start gap-4">
+        <div class="flex items-start gap-4">
+            <div
+                class="h-16 w-16 bg-gradient-to-br from-purple-500 to-purple-700 rounded-2xl flex items-center justify-center text-white text-2xl font-bold">
+                {{ vendor.name|slice:":2"|upper }}
+            </div>
+            <div>
+                <h2 class="text-2xl font-bold text-gray-900">{{ vendor.name }}</h2>
+                <p class="text-gray-500">{{ vendor.user.email|default:"No email" }}</p>
+                <div class="flex gap-2 mt-2">
+                    {% for role in roles %}
+                    <span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-bold">{{ role.role_type|title }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="px-3 py-1 rounded-full text-sm font-bold
+                {% if vendor.status == 'active' %}bg-green-100 text-green-700
+                {% elif vendor.status == 'pending' %}bg-yellow-100 text-yellow-700
+                {% elif vendor.status == 'suspended' %}bg-red-100 text-red-700
+                {% else %}bg-gray-100 text-gray-700{% endif %}">
+                {{ vendor.get_status_display|default:vendor.status|title }}
+            </span>
+            <form method="POST" action="{% url 'admin_panel:update_vendor_status' vendor.id %}" class="flex gap-2">
+                {% csrf_token %}
+                <select name="status" class="border border-gray-200 rounded-xl px-3 py-2 text-sm">
+                    <option value="">Change Status</option>
+                    <option value="active">Approve</option>
+                    <option value="suspended">Suspend</option>
+                    <option value="inactive">Reject</option>
+                </select>
+                <button type="submit"
+                    class="bg-black text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-gray-800">
+                    Update
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Main Info -->
+    <div class="lg:col-span-2 space-y-6">
+        <!-- Contact Information -->
+        <div class="bg-white rounded-2xl border shadow-sm p-6">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Contact Information</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for contact in contact_info %}
+                <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                    <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center">
+                        {% if contact.contact_type == 'email' %}
+                        <i class="fas fa-envelope"></i>
+                        {% elif contact.contact_type == 'phone' %}
+                        <i class="fas fa-phone"></i>
+                        {% else %}
+                        <i class="fas fa-info-circle"></i>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">{{ contact.contact_type|title }}</p>
+                        <p class="font-bold text-gray-900">{{ contact.value }}</p>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-gray-500 col-span-2">No contact information available</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Recent Listings -->
+        <div class="bg-white rounded-2xl border shadow-sm p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-900">Recent Listings</h3>
+                <span class="text-sm text-gray-500">{{ metrics.total_listings }} total</span>
+            </div>
+            <div class="space-y-3">
+                {% for listing in listings %}
+                <div class="flex justify-between items-center p-3 border rounded-xl hover:bg-gray-50">
+                    <div>
+                        <p class="font-bold text-sm">{{ listing.title|default:"Untitled Listing" }}</p>
+                        <p class="text-xs text-gray-500">{{ listing.created_at|date:"M d, Y" }}</p>
+                    </div>
+                    <span class="text-xs px-2 py-1 rounded-full font-bold
+                        {% if listing.status == 'published' %}bg-green-100 text-green-700
+                        {% elif listing.status == 'pending' %}bg-yellow-100 text-yellow-700
+                        {% else %}bg-gray-100 text-gray-700{% endif %}">
+                        {{ listing.status|title }}
+                    </span>
+                </div>
+                {% empty %}
+                <p class="text-gray-500 text-center py-4">No listings yet</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Financial Information -->
+        <div class="bg-white rounded-2xl border shadow-sm p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-900">Financial & Bank Details</h3>
+                {% if vendor.vendor_profile.bank_details_verified %}
+                <span class="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full font-bold">
+                    <i class="fas fa-check-circle mr-1"></i>Verified
+                </span>
+                {% else %}
+                <span class="bg-yellow-100 text-yellow-700 text-xs px-2 py-1 rounded-full font-bold">
+                    <i class="fas fa-exclamation-triangle mr-1"></i>Unverified
+                </span>
+                {% endif %}
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-3">
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">Bank Name</p>
+                        <p class="font-bold text-gray-900">{{ vendor.vendor_profile.bank_name|default:"—" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">Account Holder</p>
+                        <p class="font-bold text-gray-900">{{ vendor.vendor_profile.bank_account_holder_name|default:"—" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">Account Number</p>
+                        <p class="font-bold text-gray-900">{{ vendor.vendor_profile.bank_account_number|default:"—" }}</p>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">IBAN</p>
+                        <p class="font-bold text-gray-900">{{ vendor.vendor_profile.iban|default:"—" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">SWIFT/BIC</p>
+                        <p class="font-bold text-gray-900">{{ vendor.vendor_profile.swift_code|default:"—" }}</p>
+                    </div>
+                    {% if vendor.vendor_profile.bank_details_verified %}
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase font-bold">Verified By</p>
+                        <p class="text-sm font-bold text-gray-900">{{ vendor.vendor_profile.bank_verified_by.get_full_name }} on {{ vendor.vendor_profile.bank_verification_date|date:"M d, Y" }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if not vendor.vendor_profile.bank_details_verified %}
+            <div class="mt-6 pt-6 border-t">
+                <form method="POST" action="{% url 'admin_panel:verify_vendor_bank' vendor.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="w-full bg-blue-600 text-white px-4 py-3 rounded-xl font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                        <i class="fas fa-user-check"></i>
+                        Verify Bank Details
+                    </button>
+                    <p class="text-center text-xs text-gray-500 mt-2">Verifying these details will enable payouts for this vendor.</p>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="space-y-6">
+        <!-- Quick Stats -->
+        <div class="bg-white rounded-2xl border shadow-sm p-6">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Quick Stats</h3>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-500">Total Listings</span>
+                    <span class="font-bold">{{ metrics.total_listings|default:0 }}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-500">Active Listings</span>
+                    <span class="font-bold text-green-600">{{ metrics.active_listings|default:0 }}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-500">Total Inquiries</span>
+                    <span class="font-bold">{{ metrics.total_inquiries|default:0 }}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-500">Response Rate</span>
+                    <span class="font-bold">{{ metrics.response_rate|floatformat:1|default:"0.0" }}%</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-500">Joined</span>
+                    <span class="font-bold">{{ vendor.created_at|date:"M d, Y" }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="bg-white rounded-2xl border shadow-sm p-6">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Quick Actions</h3>
+            <div class="space-y-3">
+                <a href="{% url 'admin_panel:vendor_documents' vendor.id %}"
+                    class="flex items-center gap-3 p-3 border rounded-xl hover:bg-gray-50 transition">
+                    <i class="fas fa-file-alt text-blue-600"></i>
+                    <span class="font-bold text-sm">View Documents</span>
+                </a>
+                <a href="{% url 'admin_panel:vendor_balance' vendor.id %}"
+                    class="flex items-center gap-3 p-3 border rounded-xl hover:bg-gray-50 transition">
+                    <i class="fas fa-wallet text-green-600"></i>
+                    <span class="font-bold text-sm">View Balance</span>
+                </a>
+                <a href="{% url 'admin_panel:vendor_communication' vendor.id %}"
+                    class="flex items-center gap-3 p-3 border rounded-xl hover:bg-gray-50 transition">
+                    <i class="fas fa-envelope text-purple-600"></i>
+                    <span class="font-bold text-sm">Send Message</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

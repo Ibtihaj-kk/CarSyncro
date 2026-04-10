@@ -1,0 +1,174 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6">
+        <a href="{% url 'procurement:buyer_rfq_list' %}" class="text-gray-500 hover:text-black mb-4 inline-block text-sm font-medium transition-colors">
+            <i class="fas fa-arrow-left mr-2"></i> Back to RFQs
+        </a>
+        <div class="flex justify-between items-start">
+            <div>
+                <h1 class="text-2xl font-bold text-black tracking-tight">{{ rfq.title }}</h1>
+                <p class="text-sm text-gray-500 mt-1 font-medium">{{ rfq.rfq_number }} • Created {{ rfq.created_at|date:"M d, Y" }}</p>
+            </div>
+            <div class="text-right">
+                <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                    {% if rfq.status == 'published' %}bg-green-100 text-green-800
+                    {% elif rfq.status == 'awarded' %}bg-blue-100 text-blue-800
+                    {% else %}bg-gray-100 text-gray-800{% endif %}">
+                    {{ rfq.get_status_display }}
+                </span>
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-2">Deadline: {{ rfq.deadline|date:"M d, Y H:i" }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-8">
+        <!-- Bid Analysis Card -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Bid Analysis</h3>
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{{ analysis.bids|length }} Bids Received</span>
+            </div>
+            
+            {% if analysis.bids %}
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-white border-b border-gray-100">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Vendor</th>
+                            <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                            <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Unit Price</th>
+                            <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Tax</th>
+                            <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Discount</th>
+                            <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Total Amount</th>
+                            <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Delivery</th>
+                            <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Analysis</th>
+                            <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for bid in analysis.bids %}
+                        <tr class="hover:bg-gray-50 transition-colors {% if bid.is_cheapest %}bg-green-50{% endif %}">
+                            <td class="px-6 py-4 font-bold text-black">
+                                {{ bid.vendor_name }}
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm text-gray-600">
+                                {{ bid.items_count }}
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm text-gray-600">
+                                {{ bid.currency }} {{ bid.original_unit_price|floatformat:2|intcomma }}
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm text-gray-600">
+                                <div class="flex flex-col items-end">
+                                    <span>{{ bid.currency }} {{ bid.total_tax|floatformat:2|intcomma }}</span>
+                                    {% if bid.tax_rate > 0 %}
+                                        <span class="text-[10px] text-gray-400">
+                                            {% if bid.tax_type == 'percent' %}{{ bid.tax_rate|floatformat:0 }}%{% else %}Fixed{% endif %}
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm text-gray-600">
+                                <div class="flex flex-col items-end">
+                                    <span>{{ bid.currency }} {{ bid.total_discount|floatformat:2|intcomma }}</span>
+                                    {% if bid.discount_rate > 0 %}
+                                        <span class="text-[10px] text-gray-400">
+                                            {% if bid.discount_type == 'percent' %}{{ bid.discount_rate|floatformat:0 }}%{% else %}Fixed{% endif %}
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-right font-bold text-black">
+                                {{ bid.currency }} {{ bid.total_amount|intcomma }}
+                            </td>
+                            <td class="px-6 py-4 text-center text-sm text-gray-600">
+                                {{ bid.earliest_delivery|date:"M d"|default:"-" }}
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <div class="flex justify-center space-x-2">
+                                    {% if bid.is_cheapest %}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-800 uppercase tracking-wider">
+                                        Best Price
+                                    </span>
+                                    {% endif %}
+                                    {% if bid.is_fastest %}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase tracking-wider">
+                                        Fastest
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                {% if rfq.status == 'published' %}
+                                <form action="{% url 'procurement:buyer_award_po' bid.quote_id %}" method="post" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="bg-black hover:bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md transition-colors">
+                                        Award PO
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-8 text-center text-gray-500">
+                <i class="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
+                <p>No bids received yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+        <!-- RFQ Details Sidebar -->
+        <div class="space-y-6">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Invited Vendors</h3>
+                <ul class="space-y-3">
+                    {% for vendor in rfq.invited_vendors.all %}
+                    <li class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-black flex items-center">
+                            <i class="fas fa-building text-gray-400 mr-2"></i> {{ vendor.name }}
+                        </span>
+                        {% if vendor in analysis.responded_vendors %}
+                            <span class="text-[10px] font-bold text-green-600 uppercase tracking-wider flex items-center">
+                                <i class="fas fa-check-circle mr-1"></i> Responded
+                            </span>
+                        {% else %}
+                            <span class="text-[10px] font-bold text-gray-300 uppercase tracking-wider flex items-center">
+                                <i class="far fa-circle mr-1"></i> Pending
+                            </span>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Items Requested</h3>
+                <div class="space-y-4">
+                    {% for item in rfq.pr_items.all %}
+                    <div class="border-b border-gray-100 pb-3 last:border-0 last:pb-0">
+                        <p class="text-sm font-bold text-black">
+                            {% if item.part %}
+                                {{ item.part.parts_number }} - {{ item.part.material_description }}
+                            {% else %}
+                                {{ item.part_description }}
+                            {% endif %}
+                        </p>
+                        <div class="flex justify-between mt-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                            <span>Qty: {{ item.quantity }} {{ item.uom }}</span>
+                            <span>Req: {{ item.requisition.pr_number }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

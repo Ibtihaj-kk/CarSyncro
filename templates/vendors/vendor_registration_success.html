@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Submitted - CarSyncro</title>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon-cs.png' %}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center">
+    <div class="max-w-md w-full mx-4">
+        <div class="bg-white rounded-lg shadow-lg p-8 text-center">
+            <!-- Success Icon -->
+            <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+                <svg class="h-8 w-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+            </div>
+            
+            <!-- Success Message -->
+            <h1 class="text-2xl font-bold text-gray-900 mb-2">Registration Submitted!</h1>
+            <p class="text-gray-600 mb-6">
+                Thank you for registering as a vendor with CarSyncro. Your application has been submitted successfully and is now under review.
+            </p>
+            
+            <!-- What Happens Next -->
+            <div class="bg-blue-50 rounded-lg p-4 mb-6">
+                <h2 class="text-sm font-semibold text-blue-900 mb-2">What happens next?</h2>
+                <ul class="text-sm text-blue-800 text-left space-y-1">
+                    <li>• Our team will review your application within 2-3 business days</li>
+                    <li>• You will receive an email notification about the status</li>
+                    <li>• Additional documents may be requested if needed</li>
+                </ul>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="space-y-3">
+                <a href="{% url 'business_partners:vendor_dashboard' %}" class="w-full inline-flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-black hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black">
+                    Go to Dashboard
+                </a>
+                <a href="{% url 'home' %}" class="w-full inline-flex justify-center py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black">
+                    Return to Home
+                </a>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="text-center mt-6">
+            <p class="text-sm text-gray-500">
+                Need help? Contact us at <a href="mailto:support@carsyncro.com" class="text-black hover:underline">support@corporatedock.com</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

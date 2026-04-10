@@ -1,0 +1,122 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-black tracking-tight">Procurement Invoices</h1>
+            <p class="text-sm text-gray-500 mt-1">Manage your submitted invoices for purchase orders</p>
+        </div>
+        <a href="{% url 'procurement:vendor_po_list' %}" class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-md transition-colors">
+            <i class="fas fa-plus mr-2"></i> Create New Invoice
+        </a>
+    </div>
+
+    <!-- Status Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <p class="text-xs font-bold text-gray-500 uppercase">Received</p>
+            <p class="text-2xl font-bold text-blue-600 mt-1">{{ invoices.count }}</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <p class="text-xs font-bold text-gray-500 uppercase">Approved</p>
+            <p class="text-2xl font-bold text-green-600 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <p class="text-xs font-bold text-gray-500 uppercase">Paid</p>
+            <p class="text-2xl font-bold text-gray-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <p class="text-xs font-bold text-gray-500 uppercase">Disputed</p>
+            <p class="text-2xl font-bold text-red-500 mt-1">0</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Invoice #</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">PO Reference</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Due Date</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Tax</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Discount</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for invoice in invoices %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ invoice.invoice_number }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            <a href="{% url 'procurement:vendor_po_detail' invoice.po.pk %}" class="text-blue-600 hover:text-blue-800 hover:underline">
+                                {{ invoice.po.po_number }}
+                            </a>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ invoice.invoice_date|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ invoice.due_date|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ invoice.currency }} {{ invoice.total_tax|intcomma }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ invoice.currency }} {{ invoice.total_discount|intcomma }}
+                        </td>
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ invoice.currency }} {{ invoice.total_amount|intcomma }}
+                        </td>
+                        <td class="px-6 py-4 text-sm">
+                            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                                {% if invoice.status == 'paid' %}bg-green-100 text-green-800
+                                {% elif invoice.status == 'approved' %}bg-blue-100 text-blue-800
+                                {% elif invoice.status == 'received' %}bg-yellow-100 text-yellow-800
+                                {% elif invoice.status == 'disputed' %}bg-red-100 text-red-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ invoice.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            {% if invoice.invoice_file %}
+                            <a href="{{ invoice.invoice_file.url }}" target="_blank" 
+                               class="text-gray-400 hover:text-black transition-colors" title="Download Invoice">
+                                <i class="fas fa-download"></i>
+                            </a>
+                            {% else %}
+                            <span class="text-gray-300 cursor-not-allowed" title="No file attached">
+                                <i class="fas fa-download"></i>
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="px-6 py-12 text-center">
+                            <div class="flex flex-col items-center justify-center">
+                                <div class="bg-gray-50 rounded-full p-4 mb-4">
+                                    <i class="fas fa-file-invoice-dollar text-3xl text-gray-300"></i>
+                                </div>
+                                <h3 class="text-lg font-medium text-gray-900">No invoices yet</h3>
+                                <p class="text-gray-500 mt-1 max-w-sm">When you submit invoices against your purchase orders, they will appear here.</p>
+                                <a href="{% url 'procurement:vendor_po_list' %}" class="mt-4 text-blue-600 hover:text-blue-800 font-medium text-sm">
+                                    Go to Purchase Orders
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-black tracking-tight">Vendor Dashboard</h1>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <a href="{% url 'procurement:vendor_rfq_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Open RFQs</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ rfq_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-file-invoice text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Invited to bid</p>
+        </a>
+
+        <a href="{% url 'procurement:vendor_quotation_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Quotations</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ quotation_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-hand-holding-usd text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Submitted Quotes</p>
+        </a>
+
+        <a href="{% url 'procurement:vendor_po_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Active Orders</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ active_orders_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-truck-loading text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Orders in progress</p>
+        </a>
+
+        <div class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Purchase Invoices</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ pending_invoices_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-file-invoice-dollar text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Waiting for payment</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Recent RFQs -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Recent RFQs</h3>
+                <a href="{% url 'procurement:vendor_rfq_list' %}" class="text-[10px] font-bold text-black uppercase tracking-widest hover:underline">View All</a>
+            </div>
+            <div class="divide-y divide-gray-100">
+                {% for rfq in recent_rfqs %}
+                <div class="p-4 hover:bg-gray-50 transition cursor-pointer" onclick="window.location='{% url 'procurement:vendor_rfq_detail' rfq.pk %}'">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="text-sm font-bold text-black">{{ rfq.title }}</h4>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">{{ rfq.rfq_number }} • Deadline: {{ rfq.deadline|date:"M d" }}</p>
+                        </div>
+                        <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                            {% if rfq.status == 'published' %}bg-green-100 text-green-800{% else %}bg-gray-100 text-gray-600{% endif %}">
+                            {{ rfq.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-8 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">No recent RFQs.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+             <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Quick Actions</h3>
+            </div>
+            <div class="p-6 grid grid-cols-2 gap-6">
+                <a href="{% url 'procurement:vendor_rfq_list' %}" class="flex flex-col items-center justify-center p-6 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                    <div class="w-12 h-12 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mb-3 transition-colors">
+                        <i class="fas fa-search-dollar text-xl text-black group-hover:text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold text-black uppercase tracking-wider">Find RFQs</span>
+                </a>
+                <a href="{% url 'procurement:vendor_po_list' %}" class="flex flex-col items-center justify-center p-6 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                    <div class="w-12 h-12 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mb-3 transition-colors">
+                        <i class="fas fa-clipboard-check text-xl text-black group-hover:text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold text-black uppercase tracking-wider">Track Orders</span>
+                </a>
+                <a href="{% url 'procurement:vendor_manual_quote_create' %}" class="flex flex-col items-center justify-center p-6 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                    <div class="w-12 h-12 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mb-3 transition-colors">
+                        <i class="fas fa-plus text-xl text-black group-hover:text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold text-black uppercase tracking-wider">Create Quote</span>
+                </a>
+                <a href="{% url 'procurement:vendor_quotation_list' %}" class="flex flex-col items-center justify-center p-6 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                    <div class="w-12 h-12 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mb-3 transition-colors">
+                        <i class="fas fa-list text-xl text-black group-hover:text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold text-black uppercase tracking-wider">My Quotes</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

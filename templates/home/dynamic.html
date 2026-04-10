@@ -1,0 +1,209 @@
+{% extends 'home/base.html' %}
+{% load static %}
+
+{% block title %}CarSyncro | Parts & Accessories Knowledge Base{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* KB Specific Styles */
+    .kb-header {
+        background: linear-gradient(180deg, #f8f9fa 0%, #ffffff 100%);
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .category-card {
+        background: #ffffff;
+        border: 1px solid #eee;
+        border-radius: 20px;
+        padding: 30px;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .category-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.08);
+        border-color: #ddd;
+    }
+
+    .category-icon {
+        background: #111;
+        color: #fff;
+        width: 50px;
+        height: 50px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        margin-bottom: 20px;
+    }
+
+    /* Screen Placeholder Styles */
+    .screen-mockup {
+        background: #f4f4f5;
+        border: 1px solid #e4e4e7;
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.1);
+        position: relative;
+    }
+
+    .screen-header {
+        height: 40px;
+        background: #fff;
+        border-bottom: 1px solid #e4e4e7;
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        gap: 6px;
+    }
+
+    .screen-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #e4e4e7;
+    }
+
+    .screen-content {
+        padding: 0;
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<header class="kb-header py-16 md:py-24 px-6 text-center">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-4xl md:text-5xl lg:text-6xl font-extrabold text-[#1a1a1a] mb-6 tracking-tight leading-tight">
+            {% if page and page.title %}{{ page.title }}{% else %}Parts & Accessories <br class="hidden md:block"> Knowledge Base{% endif %}
+        </h1>
+        <p class="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            {% if page and page.meta_description %}{{ page.meta_description }}{% else %}Everything you need to know about sourcing, categorizing, and managing an extensive inventory of automotive components within your marketplace.{% endif %}
+        </p>
+    </div>
+</header>
+
+{% if not page or not page.get_components %}
+<section class="max-w-[1400px] mx-auto px-6 py-16 md:py-24">
+    <div class="flex items-center gap-4 mb-10">
+        <div class="w-2 h-8 bg-black rounded-full"></div>
+        <h2 class="text-3xl font-extrabold text-gray-900">Explore Categories</h2>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <a href="#" class="category-card">
+            <div class="category-icon">
+                <i class="fas fa-cogs"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900 mb-2">Engine & Drivetrain</h3>
+            <p class="text-sm text-gray-500 line-clamp-3">Guidelines on classifying blocks, pistons, transmission assemblies, and drivetrain components.</p>
+        </a>
+        
+        <a href="#" class="category-card">
+            <div class="category-icon">
+                <i class="fas fa-car-battery"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900 mb-2">Electrical System</h3>
+            <p class="text-sm text-gray-500 line-clamp-3">Managing batteries, alternators, sensors, and complex wiring harnesses for modern vehicles.</p>
+        </a>
+
+        <a href="#" class="category-card">
+            <div class="category-icon">
+                <i class="fas fa-car-side"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900 mb-2">Body & Exterior</h3>
+            <p class="text-sm text-gray-500 line-clamp-3">Best practices for listing bumpers, fenders, grilles, and aerodynamic aftermarket kits.</p>
+        </a>
+
+        <a href="#" class="category-card">
+            <div class="category-icon">
+                <i class="fas fa-chair"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900 mb-2">Interior Accessories</h3>
+            <p class="text-sm text-gray-500 line-clamp-3">From OEM seating and dashboard trims to custom floor mats and infotainment upgrades.</p>
+        </a>
+    </div>
+</section>
+
+<section class="bg-gray-50 py-20 border-t border-gray-100">
+    <div class="max-w-[1400px] mx-auto px-6 space-y-24">
+        
+        <div class="flex flex-col lg:flex-row items-center gap-12 lg:gap-20">
+            <div class="lg:w-5/12 space-y-6">
+                <div class="inline-block px-4 py-1.5 bg-black text-white text-xs font-bold uppercase tracking-wider rounded-full">
+                    Vendor Tools
+                </div>
+                <h2 class="text-3xl md:text-4xl font-extrabold text-gray-900 leading-tight">
+                    Smart Inventory <br> Management System
+                </h2>
+                <p class="text-lg text-gray-600 leading-relaxed">
+                    Seamlessly add and track thousands of SKUs. Our e-commerce vendor dashboard allows sellers to bulk upload parts, set pricing rules, and map items directly to specific vehicle makes and models.
+                </p>
+                <ul class="space-y-3 mt-6">
+                    <li class="flex items-center gap-3 text-gray-700 font-semibold">
+                        <i class="fas fa-check-circle text-green-500"></i> Real-time stock level synchronization
+                    </li>
+                    <li class="flex items-center gap-3 text-gray-700 font-semibold">
+                        <i class="fas fa-check-circle text-green-500"></i> Automated low-inventory alerts
+                    </li>
+                </ul>
+            </div>
+            
+            <div class="lg:w-7/12 w-full">
+                <div class="screen-mockup">
+                    <div class="screen-header">
+                        <div class="screen-dot bg-red-400"></div>
+                        <div class="screen-dot bg-yellow-400"></div>
+                        <div class="screen-dot bg-green-400"></div>
+                    </div>
+                    <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=2070&auto=format&fit=crop" alt="Dashboard Dashboard Mockup" class="screen-content object-cover h-[350px] lg:h-[450px]">
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col lg:flex-row-reverse items-center gap-12 lg:gap-20">
+            <div class="lg:w-5/12 space-y-6">
+                <div class="inline-block px-4 py-1.5 bg-gray-200 text-black text-xs font-bold uppercase tracking-wider rounded-full">
+                    Data Intelligence
+                </div>
+                <h2 class="text-3xl md:text-4xl font-extrabold text-gray-900 leading-tight">
+                    Cross-Referencing <br> OEM & Aftermarket
+                </h2>
+                <p class="text-lg text-gray-600 leading-relaxed">
+                    Ensure buyers find exactly what they need. Our comprehensive part-fitment database automatically cross-references original equipment manufacturer (OEM) part numbers with verified aftermarket alternatives.
+                </p>
+                <a href="#" class="inline-flex items-center gap-2 mt-4 font-bold text-black border-b-2 border-black pb-1 hover:text-gray-500 hover:border-gray-500 transition-colors">
+                    Read documentation <i class="fas fa-arrow-right text-sm"></i>
+                </a>
+            </div>
+            
+            <div class="lg:w-7/12 w-full">
+                <div class="screen-mockup">
+                    <div class="screen-header">
+                        <div class="screen-dot bg-red-400"></div>
+                        <div class="screen-dot bg-yellow-400"></div>
+                        <div class="screen-dot bg-green-400"></div>
+                    </div>
+                    <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=2070&auto=format&fit=crop" alt="Database Interface Mockup" class="screen-content object-cover h-[350px] lg:h-[450px]">
+                </div>
+            </div>
+        </div>
+
+    </div>
+</section>
+{% endif %}
+
+{% if page %}
+    {% for component in page.get_components %}
+        {{ component.render|safe }}
+    {% endfor %}
+{% endif %}
+{% endblock %}

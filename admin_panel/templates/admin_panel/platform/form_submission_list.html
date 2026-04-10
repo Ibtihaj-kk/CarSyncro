@@ -1,0 +1,78 @@
+{% extends "admin_panel/base.html" %}
+{% load static %}
+
+{% block title %}Form Submissions | CarSyncro Admin{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex items-center justify-between">
+    <div>
+        <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Form Submissions</h1>
+        <p class="mt-2 text-sm text-gray-500 font-medium">Manage inquiries and contact requests from dynamic pages.</p>
+    </div>
+</div>
+
+<div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-50/80 border-b border-gray-100">
+                    <th class="py-4 px-6 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="py-4 px-6 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Date</th>
+                    <th class="py-4 px-6 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Form Type</th>
+                    <th class="py-4 px-6 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Name</th>
+                    <th class="py-4 px-6 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Email</th>
+                    <th class="py-4 px-6 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Source Page</th>
+                    <th class="py-4 px-6 text-right text-xs font-extrabold text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for sub in submissions %}
+                <tr class="hover:bg-gray-50/50 transition-colors {% if not sub.is_read %}bg-blue-50/30{% endif %}">
+                    <td class="py-4 px-6">
+                        {% if sub.is_read %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-800">Read</span>
+                        {% else %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">New</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-4 px-6">
+                        <span class="text-sm font-semibold text-gray-900">{{ sub.created_at|date:"M d, Y" }}</span>
+                        <div class="text-xs text-gray-500 font-medium">{{ sub.created_at|time:"H:i" }}</div>
+                    </td>
+                    <td class="py-4 px-6">
+                        <span class="text-sm font-bold text-gray-900">{{ sub.get_form_type_display }}</span>
+                    </td>
+                    <td class="py-4 px-6 text-sm font-semibold text-gray-700">
+                        {{ sub.first_name }} {{ sub.last_name }}
+                    </td>
+                    <td class="py-4 px-6 text-sm font-medium text-gray-500">
+                        {{ sub.email }}
+                    </td>
+                    <td class="py-4 px-6">
+                        <a href="{{ sub.source_page_url }}" target="_blank" class="text-sm font-semibold text-blue-600 hover:underline">
+                            {{ sub.source_page_url }}
+                        </a>
+                    </td>
+                    <td class="py-4 px-6 text-right">
+                        <div class="flex items-center justify-end gap-3">
+                            <a href="{% url 'admin_panel:form_submission_detail' sub.id %}" class="text-gray-400 hover:text-black transition-colors" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{% url 'admin_panel:form_submission_delete' sub.id %}" class="text-gray-400 hover:text-red-600 transition-colors" title="Delete">
+                                <i class="fas fa-trash-alt"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="py-12 text-center text-gray-500 font-medium">
+                        No form submissions found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

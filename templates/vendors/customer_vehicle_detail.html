@@ -1,0 +1,28 @@
+{% extends 'vendors/base.html' %}
+
+{% block title %}Customer Vehicle | CarSyncro{% endblock %}
+{% block header_title %}Customer Vehicle Detail{% endblock %}
+{% block header_subtitle %}Vehicle details for {{ customer.get_full_name }}{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'business_partners:vendor_customer_detail' customer.id %}" class="hidden sm:flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 shadow-sm transition">
+    <i class="fas fa-arrow-left mr-2"></i> Back to Customer
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Vehicle</span><p class="text-sm font-bold text-gray-900 mt-1">{% if vehicle.make %}{{ vehicle.make.name }} {% endif %}{% if vehicle.model %}{{ vehicle.model.name }}{% endif %}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Year</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.year|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">VIN</span><p class="text-sm font-mono text-gray-900 mt-1">{{ vehicle.vin|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Vehicle Type</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.get_condition_display|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Status</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.get_status_display|default:vehicle.status|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Price</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.price|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Mileage</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.kilometers|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Fuel</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.fuel_type|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Transmission</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.transmission|default:"--" }}</p></div>
+        <div class="md:col-span-2"><span class="text-xs font-bold text-gray-400 uppercase">Description</span><p class="text-sm text-gray-700 mt-1">{{ vehicle.description|default:"--" }}</p></div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-black tracking-tight">Procurement Dashboard</h1>
+        <a href="{% url 'procurement:buyer_pr_create' %}" class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg transition-colors">
+            <i class="fas fa-plus mr-2"></i> New Requisition
+        </a>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <a href="{% url 'procurement:buyer_pr_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pending Requisitions</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ pr_pending_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-list-alt text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Internal requests to process</p>
+        </a>
+
+        <a href="{% url 'procurement:buyer_rfq_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Active RFQs</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ rfq_active_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-bullhorn text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Bidding in progress</p>
+        </a>
+
+        <a href="{% url 'procurement:buyer_po_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Purchase Orders</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ po_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-shopping-cart text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Total orders issued</p>
+        </a>
+
+        <a href="{% url 'procurement:buyer_invoice_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Purchase Invoices</p>
+                    <h3 class="text-3xl font-bold text-black mt-2">{{ invoice_pending_count }}</h3>
+                </div>
+                <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center">
+                    <i class="fas fa-file-invoice-dollar text-black text-xl"></i>
+                </div>
+            </div>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-4">Invoices to approve</p>
+        </a>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-6">Quick Actions</h3>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
+            <a href="{% url 'procurement:buyer_pr_create' %}" class="flex items-center p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                <div class="w-10 h-10 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mr-4 transition-colors">
+                    <i class="fas fa-plus text-black group-hover:text-white"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-black">Create Requisition</h4>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Request parts internally</p>
+                </div>
+            </a>
+            <a href="{% url 'procurement:buyer_rfq_create' %}" class="flex items-center p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                <div class="w-10 h-10 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mr-4 transition-colors">
+                    <i class="fas fa-share-square text-black group-hover:text-white"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-black">Create RFQ</h4>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Send requests to vendors</p>
+                </div>
+            </a>
+            <a href="{% url 'procurement:buyer_vendor_create' %}" class="flex items-center p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                <div class="w-10 h-10 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mr-4 transition-colors">
+                    <i class="fas fa-user-plus text-black group-hover:text-white"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-black">Manual Vendor</h4>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Create vendor account</p>
+                </div>
+            </a>
+            <a href="{% url 'procurement:buyer_ledger' %}" class="flex items-center p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                <div class="w-10 h-10 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mr-4 transition-colors">
+                    <i class="fas fa-book text-black group-hover:text-white"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-black">Ledger</h4>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">View transaction history</p>
+                </div>
+            </a>
+            <a href="{% url 'procurement:vendor_dashboard' %}" class="flex items-center p-4 border border-gray-100 rounded-xl hover:bg-gray-50 transition group">
+                <div class="w-10 h-10 bg-gray-50 group-hover:bg-black rounded-full flex items-center justify-center mr-4 transition-colors">
+                    <i class="fas fa-exchange-alt text-black group-hover:text-white"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-black">Switch to Selling</h4>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Go to Vendor Dashboard</p>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

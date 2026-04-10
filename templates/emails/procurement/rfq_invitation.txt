@@ -1,0 +1,10 @@
+Dear {{ vendor_name }},
+
+You have been invited to submit a quotation for RFQ: {{ rfq_number }} - {{ rfq_title }}.
+
+Closing Date: {{ closing_date }}
+
+Please log in to the CarSyncro Vendor Portal to view the details and submit your quotation.
+
+Best regards,
+CarSyncro Procurement Team

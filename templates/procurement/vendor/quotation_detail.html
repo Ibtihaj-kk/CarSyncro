@@ -1,0 +1,155 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+{% load static %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6 flex justify-between items-center no-print">
+        <div class="flex items-center gap-4">
+            <a href="{% url 'procurement:vendor_quotation_list' %}" class="text-gray-500 hover:text-gray-700 font-medium text-sm">
+                <i class="fas fa-arrow-left mr-2"></i> Back to List
+            </a>
+            <h1 class="text-2xl font-bold text-gray-800">Quotation {{ quotation.quotation_reference }}</h1>
+        </div>
+        <div class="flex gap-3">
+            <a href="{% url 'procurement:vendor_quotation_update' quotation.pk %}" class="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center">
+                <i class="fas fa-edit mr-2"></i> Edit
+            </a>
+            <a href="{% url 'procurement:vendor_quotation_delete' quotation.pk %}" class="bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center">
+                <i class="fas fa-trash-alt mr-2"></i> Delete
+            </a>
+            <button onclick="window.print()" class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg transition-colors flex items-center">
+                <i class="fas fa-print mr-2"></i> Print / Save PDF
+            </button>
+        </div>
+    </div>
+
+    <style>
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #quotation-pdf, #quotation-pdf * {
+                visibility: visible;
+            }
+            #quotation-pdf {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 20px;
+                border: none;
+                box-shadow: none;
+            }
+            .no-print {
+                display: none !important;
+            }
+            /* Hide sidebar and other layout elements */
+            aside, header, footer, .sidebar, .navbar {
+                display: none !important;
+            }
+        }
+    </style>
+
+    <!-- Printable Area -->
+    <div id="quotation-pdf" class="bg-white p-10 rounded-xl shadow-sm border border-gray-100 max-w-4xl mx-auto">
+        <!-- Header / Branding -->
+        <div class="flex justify-between items-start mb-10 border-b border-gray-100 pb-8">
+            <div class="flex items-center gap-4">
+                {% if quotation.vendor.logo %}
+                    <img src="{{ quotation.vendor.logo.url }}" alt="Vendor Logo" class="h-16 w-auto object-contain">
+                {% else %}
+                    <img src="{% static 'images/favicon-cs.png' %}" alt="CarSyncro" class="h-12 w-auto object-contain">
+                {% endif %}
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900">{{ quotation.vendor.name }}</h2>
+                    <p class="text-sm text-gray-500">{{ quotation.vendor.email }}</p>
+                    {% if quotation.vendor.phone %}
+                        <p class="text-sm text-gray-500">{{ quotation.vendor.phone }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="text-right">
+                <h3 class="text-3xl font-extrabold text-gray-200 uppercase tracking-widest">Quotation</h3>
+                <p class="text-sm font-bold text-gray-900 mt-2">Ref: {{ quotation.quotation_reference }}</p>
+                <p class="text-sm text-gray-500">Date: {{ quotation.created_at|date:"M d, Y" }}</p>
+                <p class="text-sm text-gray-500">Valid Until: {{ quotation.valid_until|date:"M d, Y" }}</p>
+            </div>
+        </div>
+
+        <!-- Customer & Vendor Info -->
+        <div class="flex justify-between mb-10">
+            <div>
+                <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Prepared For:</h4>
+                {% if quotation.rfq %}
+                    <p class="font-bold text-gray-900">{{ quotation.rfq.buyer.name|default:"Buyer" }}</p>
+                    <p class="text-sm text-gray-600">RFQ: {{ quotation.rfq.rfq_number }}</p>
+                {% else %}
+                    <p class="font-bold text-gray-900">{{ quotation.customer_name|default:"Valued Customer" }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="mb-10">
+            <table class="w-full">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider rounded-l-lg">Description</th>
+                        <th class="px-4 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                        <th class="px-4 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Unit Price</th>
+                        <th class="px-4 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Disc/Tax</th>
+                        <th class="px-4 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider rounded-r-lg">Total</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for item in quotation.items.all %}
+                    <tr>
+                        <td class="px-4 py-4">
+                            {% if item.pr_item %}
+                                <p class="font-bold text-gray-900 text-sm">{{ item.pr_item.part.parts_number|default:item.pr_item.part_description }}</p>
+                                <p class="text-xs text-gray-500">{{ item.pr_item.part.material_description }}</p>
+                            {% else %}
+                                <p class="font-bold text-gray-900 text-sm">{{ item.item_description }}</p>
+                            {% endif %}
+                            {% if item.remarks %}
+                                <p class="text-xs text-gray-400 italic mt-1">{{ item.remarks }}</p>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-4 text-right text-sm text-gray-600">{{ item.quantity_offered }}</td>
+                        <td class="px-4 py-4 text-right text-sm text-gray-600">{{ item.unit_price|floatformat:2 }}</td>
+                        <td class="px-4 py-4 text-right text-xs text-gray-500">
+                            {% if item.discount_rate > 0 %}
+                                <div class="text-green-600">Disc: {{ item.discount_rate }}{% if item.discount_type == 'percent' %}%{% endif %}</div>
+                            {% endif %}
+                            {% if item.tax_rate > 0 %}
+                                <div class="text-gray-600">Tax: {{ item.tax_rate }}{% if item.tax_type == 'percent' %}%{% endif %}</div>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-4 text-right font-bold text-gray-900 text-sm">{{ item.line_total|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Totals -->
+        <div class="flex justify-end mb-12">
+            <div class="w-64 space-y-3">
+                <div class="flex justify-between items-center pt-4 border-t-2 border-gray-900">
+                    <span class="text-base font-bold text-gray-900 uppercase">Total Amount</span>
+                    <span class="text-xl font-extrabold text-black">{{ quotation.currency }} {{ quotation.total_amount|intcomma }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="border-t border-gray-100 pt-8 text-center">
+            <p class="text-sm text-gray-500 mb-2">Thank you for your business!</p>
+            <p class="text-xs text-gray-400">© {% now "Y" %} CarSyncro Platform. All rights reserved.</p>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,408 @@
+{% extends "vendors/base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+
+    /* Tab Transitions */
+    .tab-content {
+        display: none;
+        animation: fadeIn 0.3s ease-in-out;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(5px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Form Field Styles */
+    .form-group label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #4b5563;
+        margin-bottom: 0.25rem;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+    }
+
+    .form-input,
+    #add-part-form input[type="text"],
+    #add-part-form input[type="number"],
+    #add-part-form input[type="email"],
+    #add-part-form input[type="url"],
+    #add-part-form input[type="date"],
+    #add-part-form select,
+    #add-part-form textarea {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #9ca3af;
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+        background-color: white;
+    }
+
+    .form-input:focus,
+    #add-part-form input[type="text"]:focus,
+    #add-part-form input[type="number"]:focus,
+    #add-part-form input[type="email"]:focus,
+    #add-part-form input[type="url"]:focus,
+    #add-part-form input[type="date"]:focus,
+    #add-part-form select:focus,
+    #add-part-form textarea:focus {
+        outline: none;
+        border: 2px solid black;
+        border-color: black;
+    }
+</style>
+
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Edit Product Listing</h1>
+        <p class="text-gray-500 text-sm mt-1">Update the details below. Fields marked with * are mandatory.</p>
+    </div>
+    <div class="flex gap-3">
+        <button type="button" onclick="setStatusAndSubmit('draft')"
+            class="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 shadow-sm transition">
+            Save as Draft
+        </button>
+        <button type="button" onclick="if(validateForm()) { setStatusAndSubmit('published'); }"
+            class="px-6 py-2.5 bg-black text-white font-bold rounded-lg hover:bg-gray-800 shadow-lg transition flex items-center">
+            <i class="fas fa-check mr-2"></i> Update Product
+        </button>
+    </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden min-h-[600px] flex flex-col">
+
+    <div class="border-b border-gray-200 bg-gray-50 px-6">
+        <nav class="-mb-px flex space-x-8 overflow-x-auto" aria-label="Tabs">
+            <button onclick="switchTab('general')" id="tab-btn-general"
+                class="tab-btn active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-black text-black">
+                General Info
+            </button>
+            <button onclick="switchTab('pricing')" id="tab-btn-pricing"
+                class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Pricing & Sales
+            </button>
+            <button onclick="switchTab('logistics')" id="tab-btn-logistics"
+                class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Inventory & Logistics
+            </button>
+            <button onclick="switchTab('planning')" id="tab-btn-planning"
+                class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Planning (MRP)
+            </button>
+            <button onclick="switchTab('fitment')" id="tab-btn-fitment"
+                class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-blue-600 hover:text-blue-800">
+                <i class="fas fa-car mr-1"></i> Fitment & Media
+            </button>
+        </nav>
+    </div>
+
+    <div id="form-container" class="p-6 md:p-8 flex-1">
+        {% include 'vendors/partials/part_form.html' %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // ==========================================
+    // VALIDATION & ERROR HANDLING
+    // ==========================================
+    let validationErrors = new Set();
+
+    function setStatusAndSubmit(status) {
+        // Find the status input
+        const statusInput = document.querySelector('input[name="status"]');
+        if (statusInput) {
+            statusInput.value = status;
+            console.log('Set status to:', status);
+        } else {
+            console.error('Status input not found');
+            // Fallback: create hidden input if it doesn't exist
+            const form = document.getElementById('add-part-form');
+            if (form) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'status';
+                input.value = status;
+                form.appendChild(input);
+            }
+        }
+
+        // Trigger Submission (Standard POST for Edit)
+        const form = document.getElementById('add-part-form');
+        if (form) {
+            form.submit();
+        }
+    }
+
+    function showErrorPopup(message, fieldId = null) {
+        // Create error popup
+        const popup = document.createElement('div');
+        popup.className = 'fixed top-4 right-4 z-50 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-lg shadow-lg max-w-sm transform transition-all duration-300 opacity-0 translate-x-full';
+        popup.innerHTML = `
+                <div class="flex items-start">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-exclamation-circle text-red-500"></i>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm font-medium">${message}</p>
+                    </div>
+                    <button onclick="this.parentElement.parentElement.remove()" class="ml-4 flex-shrink-0 text-red-400 hover:text-red-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+
+        document.body.appendChild(popup);
+
+        // Animate in
+        setTimeout(() => {
+            popup.classList.remove('opacity-0', 'translate-x-full');
+            popup.classList.add('opacity-100', 'translate-x-0');
+        }, 10);
+
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            if (popup.parentElement) {
+                popup.remove();
+            }
+        }, 5000);
+
+        // Scroll to field if provided
+        if (fieldId) {
+            const field = document.getElementById(fieldId);
+            if (field) {
+                field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                field.focus();
+                field.classList.add('border-red-500', 'ring-2', 'ring-red-200');
+                setTimeout(() => {
+                    field.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
+                }, 3000);
+            }
+        }
+    }
+
+    function showSuccessPopup(message) {
+        const popup = document.createElement('div');
+        popup.className = 'fixed top-4 right-4 z-50 bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-lg shadow-lg max-w-sm transform transition-all duration-300 opacity-0 translate-x-full';
+        popup.innerHTML = `
+                <div class="flex items-start">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-check-circle text-green-500"></i>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm font-medium">${message}</p>
+                    </div>
+                    <button onclick="this.parentElement.parentElement.remove()" class="ml-4 flex-shrink-0 text-green-400 hover:text-green-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+
+        document.body.appendChild(popup);
+
+        setTimeout(() => {
+            popup.classList.remove('opacity-0', 'translate-x-full');
+            popup.classList.add('opacity-100', 'translate-x-0');
+        }, 10);
+
+        setTimeout(() => {
+            if (popup.parentElement) {
+                popup.remove();
+            }
+        }, 5000);
+    }
+
+    function validateForm() {
+        validationErrors.clear();
+        let isValid = true;
+
+        // Required field validation - use name attributes instead of IDs
+        const materialDescription = document.querySelector('[name="material_description"]');
+        if (materialDescription && !materialDescription.value.trim()) {
+            validationErrors.add('Material Description (English) is required');
+            isValid = false;
+            showErrorPopup('Material Description (English) is required', materialDescription.id);
+        }
+
+        const partsNumber = document.querySelector('[name="parts_number"]');
+        if (partsNumber && !partsNumber.value.trim()) {
+            validationErrors.add('Parts Number is required');
+            isValid = false;
+            showErrorPopup('Parts Number is required', partsNumber.id);
+        }
+
+        const standardPrice = document.querySelector('[name="standard_price"]');
+        if (standardPrice && standardPrice.value) {
+            const price = parseFloat(standardPrice.value);
+            if (isNaN(price) || price < 0) {
+                validationErrors.add('Standard Price must be a valid positive number');
+                isValid = false;
+                showErrorPopup('Standard Price must be a valid positive number', standardPrice.id);
+            }
+        }
+
+        // Additional required field validation
+        const baseUnitOfMeasure = document.querySelector('[name="base_unit_of_measure"]');
+        if (baseUnitOfMeasure && !baseUnitOfMeasure.value.trim()) {
+            validationErrors.add('Base Unit of Measure is required');
+            isValid = false;
+            showErrorPopup('Base Unit of Measure is required', baseUnitOfMeasure.id);
+        }
+
+        const priceField = document.querySelector('[name="price"]');
+        if (priceField && !priceField.value.trim()) {
+            validationErrors.add('Wholesale price is required');
+            isValid = false;
+            showErrorPopup('Wholesale price is required', priceField.id);
+        }
+
+        const quantityField = document.querySelector('[name="quantity"]');
+        if (quantityField && !quantityField.value.trim()) {
+            validationErrors.add('Quantity is required');
+            isValid = false;
+            showErrorPopup('Quantity is required', quantityField.id);
+        }
+
+        const categoryField = document.querySelector('[name="category"]');
+        if (categoryField && !categoryField.value) {
+            validationErrors.add('Category is required');
+            isValid = false;
+            showErrorPopup('Category is required', categoryField.id);
+        }
+
+        const brandField = document.querySelector('[name="brand"]');
+        if (brandField && !brandField.value) {
+            validationErrors.add('Make is required');
+            isValid = false;
+            showErrorPopup('Make is required', brandField.id);
+        }
+
+        // Numeric field validation
+        const numericFields = document.querySelectorAll('input[type="number"]');
+        numericFields.forEach(field => {
+            if (field.value && !/^\d+(\.\d+)?$/.test(field.value)) {
+                const fieldName = field.previousElementSibling?.textContent || 'Field';
+                validationErrors.add(`${fieldName} must be a valid number`);
+                isValid = false;
+                showErrorPopup(`${fieldName} must be a valid number`, field.id);
+            }
+        });
+
+        return isValid;
+    }
+
+    function handleFormSubmit(event) {
+        event.preventDefault();
+
+        if (!validateForm()) {
+            // Show all validation errors
+            validationErrors.forEach(error => {
+                showErrorPopup(error);
+            });
+            return false;
+        }
+
+        // Form is valid, proceed with submission
+        showSuccessPopup('Product submitted successfully!');
+        return true;
+    }
+
+    // Add event listeners
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.querySelector('form');
+        if (form) {
+            // form.addEventListener('submit', handleFormSubmit);
+        }
+
+        // Add input validation on blur
+        const inputs = document.querySelectorAll('input, select, textarea');
+        inputs.forEach(input => {
+            input.addEventListener('blur', function () {
+                validateField(this);
+            });
+        });
+    });
+
+    function validateField(field) {
+        // Basic field validation
+        if (field.hasAttribute('required') && !field.value.trim()) {
+            field.classList.add('border-red-500', 'ring-2', 'ring-red-200');
+            return false;
+        }
+
+        if (field.type === 'number' && field.value && !/^\d+(\.\d+)?$/.test(field.value)) {
+            field.classList.add('border-red-500', 'ring-2', 'ring-red-200');
+            return false;
+        }
+
+        field.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
+        return true;
+    }
+
+    // ==========================================
+    // TAB SWITCHING LOGIC
+    // ==========================================
+    function switchTab(tabName) {
+        // 1. Hide all tab contents
+        const contents = document.querySelectorAll('.tab-content');
+        contents.forEach(content => {
+            content.classList.remove('active');
+        });
+
+        // 2. Deactivate all buttons
+        const buttons = document.querySelectorAll('.tab-btn');
+        buttons.forEach(btn => {
+            btn.classList.remove('border-black', 'text-black', 'active');
+            btn.classList.add('border-transparent', 'text-gray-500');
+        });
+
+        // 3. Show target tab content
+        const targetTab = document.getElementById('tab-' + tabName);
+        if (targetTab) {
+            targetTab.classList.add('active');
+        }
+
+        // 4. Activate target button
+        const activeBtn = document.getElementById('tab-btn-' + tabName);
+        if (activeBtn) {
+            activeBtn.classList.remove('border-transparent', 'text-gray-500');
+            activeBtn.classList.add('border-black', 'text-black', 'active');
+        }
+    }
+</script>
+{% endblock %}

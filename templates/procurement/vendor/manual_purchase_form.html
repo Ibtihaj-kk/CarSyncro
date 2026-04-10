@@ -1,0 +1,1026 @@
+{% extends 'vendors/base.html' %}
+{% load crispy_forms_tags %}
+{% load i18n %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-50 pb-12">
+    <!-- Header Section -->
+    <div class="bg-white border-b border-gray-200 bg-gradient-to-r from-white to-gray-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="py-8 flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">
+                        {% if form.instance.pk %}
+                            {% trans "Edit Purchase Order" %}
+                        {% else %}
+                            {% trans "Create Manual Purchase Order" %}
+                        {% endif %}
+                    </h1>
+                    <p class="mt-2 text-sm text-gray-500 flex items-center">
+                        <i class="fas fa-shopping-cart mr-2 text-indigo-500"></i>
+                        {% if form.instance.pk %}
+                            {% trans "Update the details of your purchase order." %}
+                        {% else %}
+                            {% trans "Record a purchase from your supplier manually." %}
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" form="poForm" class="inline-flex items-center px-6 py-2.5 bg-black text-white font-bold rounded-xl hover:bg-gray-800 transition-all shadow-sm">
+                        <i class="fas fa-save mr-2"></i> {% if form.instance.pk %}Update{% else %}Save{% endif %} PO
+                    </button>
+                    <a href="{% url 'procurement:vendor_manual_purchase_list' %}" 
+                       class="inline-flex items-center px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm">
+                        <i class="fas fa-times mr-2"></i>
+                        {% trans "Cancel" %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+        <form method="post" class="space-y-8" id="poForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {% if form.non_field_errors %}
+                <div class="bg-red-50 border border-red-100 rounded-xl p-4 mb-6">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-exclamation-circle text-red-400"></i>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium text-red-800">There were errors with your submission</h3>
+                            <div class="mt-2 text-sm text-red-700">
+                                <ul class="list-disc pl-5 space-y-1">
+                                    {% for error in form.non_field_errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- TABS NAVIGATION -->
+            <div class="bg-white rounded-t-2xl shadow-sm border-b border-gray-200">
+                <nav class="flex -mb-px" aria-label="Tabs">
+                    <button type="button" class="tab-btn active w-1/4 py-4 px-1 text-center border-b-2 border-indigo-500 font-bold text-sm text-indigo-600 hover:text-indigo-800" data-target="tab-general">
+                        <i class="fas fa-info-circle mr-2"></i> General Info
+                    </button>
+                    <button type="button" class="tab-btn w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300" data-target="tab-supplier">
+                        <i class="fas fa-building mr-2"></i> Supplier Details
+                    </button>
+                    <button type="button" class="tab-btn w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300" data-target="tab-items">
+                        <i class="fas fa-list mr-2"></i> Order Details
+                    </button>
+                    <button type="button" class="tab-btn w-1/4 py-4 px-1 text-center border-b-2 border-transparent font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300" data-target="tab-financials">
+                        <i class="fas fa-calculator mr-2"></i> Financials & Delivery
+                    </button>
+                </nav>
+            </div>
+
+            <!-- TAB CONTENT CONTAINER -->
+            <div class="bg-white rounded-b-2xl shadow-sm border border-t-0 border-gray-200 p-6 min-h-[400px]">
+                
+                <!-- TAB 1: GENERAL INFO -->
+                <div id="tab-general" class="tab-content block">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6">Order Information</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">PO Number <span class="text-red-500">*</span></label>
+                            {{ form.po_number }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">PO Date <span class="text-red-500">*</span></label>
+                            {{ form.po_date }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Priority</label>
+                            {{ form.priority }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Department</label>
+                            {{ form.department }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Currency</label>
+                            {{ form.currency }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Validity Date</label>
+                            {{ form.validity_date }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Payment Terms</label>
+                            {{ form.payment_terms }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Delivery Terms</label>
+                            {{ form.delivery_terms }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: SUPPLIER DETAILS -->
+                <div id="tab-supplier" class="tab-content hidden">
+                    <h3 class="text-lg font-bold text-gray-900 mb-6">Supplier Information</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="relative">
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Supplier Name <span class="text-red-500">*</span></label>
+                            {{ form.supplier_name }}
+                            <!-- Autocomplete Dropdown -->
+                            <div id="supplier-results" class="absolute z-50 mt-1 w-full bg-white shadow-lg max-h-60 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm hidden border border-gray-200">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Supplier Type</label>
+                            {{ form.supplier_type }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Contact Person</label>
+                            {{ form.contact_person }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Phone Number</label>
+                            {{ form.phone_number }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Email Address</label>
+                            {{ form.email_address }}
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Supplier Address</label>
+                            {{ form.supplier_address }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Tax Reg. No (VAT/GST)</label>
+                            {{ form.tax_registration_number }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Payment Method</label>
+                            {{ form.payment_method }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: LINE ITEMS -->
+                <div id="tab-items" class="tab-content hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-lg font-bold text-gray-900">Items Ordered</h3>
+                        <button type="button" id="add-item-btn" class="inline-flex items-center px-4 py-2 bg-black text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition-colors shadow-sm">
+                            <i class="fas fa-plus mr-2"></i> Add Item
+                        </button>
+                    </div>
+
+                    {{ items_formset.management_form }}
+                    
+                    {% if items_formset.non_form_errors %}
+                        <div class="bg-red-50 border border-red-100 rounded-xl p-4 mb-4">
+                            <ul class="list-disc pl-5 space-y-1 text-sm text-red-700">
+                                {% for error in items_formset.non_form_errors %}
+                                    <li>{{ error }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                    
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
+                        <table class="min-w-full divide-y divide-gray-200" id="items-table">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-12">No.</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Make</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Category</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Part No.</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-48">Description</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-20">Qty</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-20">UOM</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-24">Price</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-20">Disc %</th>
+                                    <th scope="col" class="px-3 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-20">Tax %</th>
+                                    <th scope="col" class="px-3 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider w-24">Total</th>
+                                    <th scope="col" class="px-3 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200" id="formset-container">
+                                {% for form in items_formset %}
+                                <tr class="item-row group hover:bg-gray-50 transition-colors">
+                                    {% for hidden in form.hidden_fields %}
+                                        <td class="hidden">{{ hidden }}</td>
+                                    {% endfor %}
+                                    <td class="hidden">{{ form.DELETE }}</td> 
+                                    
+                                    <td class="px-3 py-2 align-top">
+                                        <div class="row-number text-sm font-bold text-gray-900 mt-2">{{ forloop.counter }}</div>
+                                        {{ form.line_item_number.as_hidden }} 
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        <div class="searchable-select-wrapper relative">
+                                            <select name="{{ form.brand_manufacturer.html_name }}" class="hidden original-select">
+                                                <option value="" {% if not form.brand_manufacturer.value %}selected{% endif %}>Select Make</option>
+                                                {% for choice in form.brand_manufacturer.field.queryset %}
+                                                    <option value="{{ choice.pk }}" {% if form.brand_manufacturer.value|stringformat:"s" == choice.pk|stringformat:"s" %}selected{% endif %}>{{ choice.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <div class="relative">
+                                                <input type="text" class="search-select-input block w-full px-2 py-1 text-xs bg-white border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-6 cursor-text" placeholder="Select Make..." autocomplete="off">
+                                                <div class="absolute inset-y-0 right-0 flex items-center px-1 pointer-events-none text-gray-400"><i class="fas fa-chevron-down text-[10px]"></i></div>
+                                            </div>
+                                            <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden mt-1 min-w-[150px]"></div>
+                                        </div>
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        <div class="searchable-select-wrapper relative">
+                                            <select name="{{ form.category.html_name }}" class="hidden original-select">
+                                                <option value="" {% if not form.category.value %}selected{% endif %}>Select Category</option>
+                                                {% for choice in form.category.field.queryset %}
+                                                    <option value="{{ choice.pk }}" {% if form.category.value|stringformat:"s" == choice.pk|stringformat:"s" %}selected{% endif %}>{{ choice.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <div class="relative">
+                                                <input type="text" class="search-select-input block w-full px-2 py-1 text-xs bg-white border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-6 cursor-text" placeholder="Select Category..." autocomplete="off">
+                                                <div class="absolute inset-y-0 right-0 flex items-center px-1 pointer-events-none text-gray-400"><i class="fas fa-chevron-down text-[10px]"></i></div>
+                                            </div>
+                                            <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden mt-1 min-w-[150px]"></div>
+                                        </div>
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        <div class="searchable-select-wrapper relative">
+                                            <select name="{{ form.selected_part.html_name }}" class="hidden original-select">
+                                                <option value="">Select Part</option>
+                                                {% for choice in form.selected_part.field.queryset %}
+                                                    <option value="{{ choice.pk }}" data-input-value="{{ choice.parts_number }}">{{ choice.parts_number }} - {{ choice.material_description }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <div class="relative">
+                                                <input type="text" 
+                                                       name="{{ form.part_number.html_name }}" 
+                                                       value="{{ form.part_number.value|default:'' }}" 
+                                                       class="search-select-input block w-full px-2 py-1 text-xs bg-white border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-6 cursor-text" 
+                                                       placeholder="Part No..." 
+                                                       autocomplete="off">
+                                                <div class="absolute inset-y-0 right-0 flex items-center px-1 pointer-events-none text-gray-400"><i class="fas fa-chevron-down text-[10px]"></i></div>
+                                            </div>
+                                            <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden mt-1 min-w-[200px]"></div>
+                                        </div>
+                                        {% if form.part_number.errors %}
+                                            <p class="text-xs text-red-600 mt-1">{{ form.part_number.errors.0 }}</p>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        {{ form.part_description }}
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        {{ form.quantity_ordered }}
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        {{ form.uom }}
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        {{ form.unit_price }}
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        {{ form.discount_rate }}
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        {{ form.tax_rate }}
+                                    </td>
+                                    <td class="px-3 py-2 align-top text-right">
+                                        <div class="row-total text-sm font-bold text-gray-900 mt-2">0.00</div>
+                                    </td>
+                                    <td class="px-3 py-2 align-top text-center">
+                                        <button type="button" class="remove-row-btn text-gray-400 hover:text-red-500 transition-colors p-2 rounded-full hover:bg-red-50">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 4: FINANCIALS & DELIVERY -->
+                <div id="tab-financials" class="tab-content hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Delivery & Docs -->
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                                <i class="fas fa-truck mr-2 text-gray-400"></i> Delivery & Documents
+                            </h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Delivery Address</label>
+                                    {{ form.delivery_address }}
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-bold text-gray-700 mb-1">Vendor Quotation</label>
+                                        {{ form.vendor_quotation }}
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold text-gray-700 mb-1">Contract</label>
+                                        {{ form.contract_document }}
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold text-gray-700 mb-1">Tech Specs</label>
+                                        {{ form.technical_specification }}
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold text-gray-700 mb-1">Diagrams</label>
+                                        {{ form.part_diagrams }}
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Previous PO Ref</label>
+                                    {{ form.previous_po_reference }}
+                                </div>
+                            </div>
+                            
+                            <!-- Tracking Section -->
+                            <h3 class="text-lg font-bold text-gray-900 mt-8 mb-6 flex items-center">
+                                <i class="fas fa-tasks mr-2 text-gray-400"></i> Tracking & Status
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">GRN Number</label>
+                                    {{ form.goods_receipt_number }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Received Qty</label>
+                                    {{ form.received_quantity }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Backordered Qty</label>
+                                    {{ form.backordered_quantity }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Invoice Number</label>
+                                    {{ form.invoice_number }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Invoice Date</label>
+                                    {{ form.invoice_date }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Invoice Amount</label>
+                                    {{ form.invoice_amount }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Payment Status</label>
+                                    {{ form.payment_status }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Payment Reference</label>
+                                    {{ form.payment_reference }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Totals Summary -->
+                        <div class="bg-gray-50 rounded-2xl p-6 h-fit border border-gray-200">
+                            <h3 class="text-lg font-bold text-gray-900 mb-6">Financial Summary</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Shipping Charges</label>
+                                    {{ form.shipping_charges }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Handling Charges</label>
+                                    {{ form.handling_charges }}
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-1">Other Charges</label>
+                                    {{ form.other_charges }}
+                                </div>
+                                
+                                <div class="pt-6 border-t border-gray-200 mt-6">
+                                    <div class="flex justify-between items-center text-sm text-gray-600 mb-2">
+                                        <span>Subtotal (Items)</span>
+                                        <span id="display-subtotal" class="font-bold text-gray-900">0.00</span>
+                                    </div>
+                                    <div class="flex justify-between items-center text-sm text-gray-600 mb-2">
+                                        <span>Total Tax</span>
+                                        <span id="display-tax" class="font-bold text-gray-900">0.00</span>
+                                    </div>
+                                    <div class="flex justify-between items-center text-xl font-extrabold text-indigo-600 mt-4 pt-4 border-t border-gray-200">
+                                        <span>Grand Total</span>
+                                        <span id="display-grand-total">0.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Empty form template for JS -->
+    <table class="hidden">
+        <tbody id="empty-form-template">
+            <tr class="item-row group hover:bg-gray-50 transition-colors">
+                {% for hidden in items_formset.empty_form.hidden_fields %}
+                    <td class="hidden">{{ hidden }}</td>
+                {% endfor %}
+                <td class="hidden">{{ items_formset.empty_form.DELETE }}</td> 
+                
+                <td class="px-3 py-2 align-top">
+                    <div class="row-number text-sm font-bold text-gray-900 mt-2">#</div>
+                    {{ items_formset.empty_form.line_item_number.as_hidden }} 
+                </td>
+                <td class="px-3 py-2 align-top">
+                    <div class="searchable-select-wrapper relative">
+                        <select name="{{ items_formset.empty_form.brand_manufacturer.html_name }}" class="hidden original-select">
+                            <option value="" selected>Select Make</option>
+                            {% for choice in items_formset.empty_form.brand_manufacturer.field.queryset %}
+                                <option value="{{ choice.pk }}">{{ choice.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="relative">
+                            <input type="text" class="search-select-input block w-full px-2 py-1 text-xs bg-white border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-6 cursor-text" placeholder="Select Make..." autocomplete="off">
+                            <div class="absolute inset-y-0 right-0 flex items-center px-1 pointer-events-none text-gray-400"><i class="fas fa-chevron-down text-[10px]"></i></div>
+                        </div>
+                        <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden mt-1 min-w-[150px]"></div>
+                    </div>
+                </td>
+                <td class="px-3 py-2 align-top">
+                    <div class="searchable-select-wrapper relative">
+                        <select name="{{ items_formset.empty_form.category.html_name }}" class="hidden original-select">
+                            <option value="" selected>Select Category</option>
+                            {% for choice in items_formset.empty_form.category.field.queryset %}
+                                <option value="{{ choice.pk }}">{{ choice.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="relative">
+                            <input type="text" class="search-select-input block w-full px-2 py-1 text-xs bg-white border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-6 cursor-text" placeholder="Select Category..." autocomplete="off">
+                            <div class="absolute inset-y-0 right-0 flex items-center px-1 pointer-events-none text-gray-400"><i class="fas fa-chevron-down text-[10px]"></i></div>
+                        </div>
+                        <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden mt-1 min-w-[150px]"></div>
+                    </div>
+                </td>
+                <td class="px-3 py-2 align-top">
+                    <div class="searchable-select-wrapper relative">
+                        <select name="{{ items_formset.empty_form.selected_part.html_name }}" class="hidden original-select">
+                            <option value="">Select Part</option>
+                            {% for choice in items_formset.empty_form.selected_part.field.queryset %}
+                                <option value="{{ choice.pk }}" data-input-value="{{ choice.parts_number }}">{{ choice.parts_number }} - {{ choice.material_description }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="relative">
+                            <input type="text" 
+                                   name="{{ items_formset.empty_form.part_number.html_name }}" 
+                                   class="search-select-input block w-full px-2 py-1 text-xs bg-white border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 transition-colors pr-6 cursor-text" 
+                                   placeholder="Part No..." 
+                                   autocomplete="off">
+                            <div class="absolute inset-y-0 right-0 flex items-center px-1 pointer-events-none text-gray-400"><i class="fas fa-chevron-down text-[10px]"></i></div>
+                        </div>
+                        <div class="search-select-dropdown absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden mt-1 min-w-[200px]"></div>
+                    </div>
+                </td>
+                <td class="px-3 py-2 align-top">
+                    {{ items_formset.empty_form.part_description }}
+                </td>
+                <td class="px-3 py-2 align-top">
+                    {{ items_formset.empty_form.quantity_ordered }}
+                </td>
+                <td class="px-3 py-2 align-top">
+                    {{ items_formset.empty_form.uom }}
+                </td>
+                <td class="px-3 py-2 align-top">
+                    {{ items_formset.empty_form.unit_price }}
+                </td>
+                <td class="px-3 py-2 align-top">
+                    {{ items_formset.empty_form.discount_rate }}
+                </td>
+                <td class="px-3 py-2 align-top">
+                    {{ items_formset.empty_form.tax_rate }}
+                </td>
+                <td class="px-3 py-2 align-top text-right">
+                    <div class="row-total text-sm font-bold text-gray-900 mt-2">0.00</div>
+                </td>
+                <td class="px-3 py-2 align-top text-center">
+                    <button type="button" class="remove-row-btn text-gray-400 hover:text-red-500 transition-colors p-2 rounded-full hover:bg-red-50">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</div>
+
+<!-- Suppliers Data for Autocomplete -->
+<script id="suppliers-data" type="application/json">
+    {{ suppliers_json|safe|default:"[]" }}
+</script>
+
+<!-- Brands Data for Autocomplete -->
+<script id="brands-data" type="application/json">
+    {{ brands_json|safe|default:"[]" }}
+</script>
+
+<datalist id="brands-list">
+    <!-- Populated by JS -->
+</datalist>
+
+<style>
+    /* Tab Styling */
+    .tab-btn {
+        transition: all 0.2s ease-in-out;
+    }
+    .tab-btn.active {
+        color: #4F46E5; /* Indigo 600 */
+        border-bottom-color: #4F46E5;
+    }
+    
+    /* Input Compact Styling for Table */
+    table input[type="text"], 
+    table input[type="number"], 
+    table input[type="email"],
+    table select {
+        padding-top: 0.25rem !important;
+        padding-bottom: 0.25rem !important;
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+        font-size: 0.75rem !important; /* xs */
+        line-height: 1rem !important;
+        border-radius: 0.375rem !important;
+        border-color: #D1D5DB !important;
+        width: 100%;
+        height: auto !important;
+    }
+    table input:focus, table select:focus {
+        border-color: #4F46E5 !important;
+        ring: 1px !important;
+        ring-color: #4F46E5 !important;
+        outline: none !important;
+    }
+    
+    /* Ensure Searchable Select Input matches */
+    .search-select-input {
+        padding-top: 0.25rem !important;
+        padding-bottom: 0.25rem !important;
+        font-size: 0.75rem !important;
+        border-radius: 0.375rem !important;
+    }
+    
+    /* Search Results */
+    #supplier-results .search-item {
+        cursor: pointer;
+        padding: 0.5rem 1rem;
+    }
+    #supplier-results .search-item:hover {
+        background-color: #F3F4F6;
+    }
+
+    /* Searchable Select Styles */
+    .searchable-select-wrapper {
+        min-width: 120px; /* Ensure minimum width for table cells */
+    }
+    .search-select-dropdown {
+        max-height: 200px;
+        overflow-y: auto;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- SUPPLIER AUTOCOMPLETE LOGIC ---
+        const suppliersDataElement = document.getElementById('suppliers-data');
+        const suppliersData = suppliersDataElement ? JSON.parse(suppliersDataElement.textContent || '[]') : [];
+        const supplierInput = document.getElementById('id_supplier_name');
+        const supplierResults = document.getElementById('supplier-results');
+        
+        // Target fields to autofill
+        const supplierFields = {
+            id: document.getElementById('id_supplier_id'),
+            type: document.getElementById('id_supplier_type'),
+            contact: document.getElementById('id_contact_person'),
+            phone: document.getElementById('id_phone_number'),
+            email: document.getElementById('id_email_address'),
+            address: document.getElementById('id_supplier_address'),
+            tax: document.getElementById('id_tax_registration_number')
+        };
+
+        if (supplierInput) {
+            supplierInput.setAttribute('autocomplete', 'off');
+            
+            // Show results on focus if there's text
+            supplierInput.addEventListener('focus', function() {
+                if (this.value.trim().length >= 1) {
+                    this.dispatchEvent(new Event('input'));
+                }
+            });
+
+            supplierInput.addEventListener('input', function() {
+                const query = this.value.toLowerCase().trim();
+                supplierResults.innerHTML = '';
+                
+                if (query.length < 1) {
+                    supplierResults.classList.add('hidden');
+                    return;
+                }
+                
+                const matches = suppliersData.filter(s => 
+                    (s.supplier_name || '').toLowerCase().includes(query)
+                );
+
+                if (matches.length > 0) {
+                    // "Create New" option at the top if no exact match
+                    if (!matches.some(m => m.supplier_name.toLowerCase() === query)) {
+                        const createDiv = document.createElement('div');
+                        createDiv.className = 'search-item px-4 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 text-indigo-600 font-bold';
+                        createDiv.innerHTML = `<i class="fas fa-plus mr-2"></i> Create "${this.value}"`;
+                        createDiv.addEventListener('mousedown', (e) => {
+                            e.preventDefault();
+                            supplierResults.classList.add('hidden');
+                            // Clear other fields for new entry
+                            Object.values(supplierFields).forEach(field => { if(field) field.value = ''; });
+                        });
+                        supplierResults.appendChild(createDiv);
+                    }
+
+                    matches.slice(0, 10).forEach(s => {
+                        const div = document.createElement('div');
+                        div.className = 'search-item px-4 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0';
+                        div.innerHTML = `
+                            <div class="font-medium text-gray-900">${s.supplier_name}</div>
+                            <div class="text-xs text-gray-500">${s.contact_person || ''} ${s.phone_number ? '• ' + s.phone_number : ''}</div>
+                        `;
+                        
+                        div.addEventListener('mousedown', (e) => {
+                            e.preventDefault();
+                            selectSupplier(s);
+                        });
+                        
+                        supplierResults.appendChild(div);
+                    });
+                    supplierResults.classList.remove('hidden');
+                } else {
+                    // Show "Create New" if no matches
+                    const createDiv = document.createElement('div');
+                    createDiv.className = 'search-item px-4 py-2 hover:bg-gray-100 cursor-pointer text-indigo-600 font-bold';
+                    createDiv.innerHTML = `<i class="fas fa-plus mr-2"></i> Create "${this.value}"`;
+                    createDiv.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        supplierResults.classList.add('hidden');
+                        // Clear fields
+                        Object.values(supplierFields).forEach(field => { if(field) field.value = ''; });
+                    });
+                    supplierResults.appendChild(createDiv);
+                    supplierResults.classList.remove('hidden');
+                }
+            });
+            
+            // Hide on blur/click outside
+            document.addEventListener('click', function(e) {
+                if (!supplierInput.contains(e.target) && !supplierResults.contains(e.target)) {
+                    supplierResults.classList.add('hidden');
+                }
+            });
+        }
+
+        function selectSupplier(data) {
+            supplierInput.value = data.supplier_name;
+            if(supplierFields.id) supplierFields.id.value = data.supplier_id || '';
+            if(supplierFields.type) supplierFields.type.value = data.supplier_type || '';
+            if(supplierFields.contact) supplierFields.contact.value = data.contact_person || '';
+            if(supplierFields.phone) supplierFields.phone.value = data.phone_number || '';
+            if(supplierFields.email) supplierFields.email.value = data.email_address || '';
+            if(supplierFields.address) supplierFields.address.value = data.supplier_address || '';
+            if(supplierFields.tax) supplierFields.tax.value = data.tax_registration_number || '';
+            
+            supplierResults.classList.add('hidden');
+            
+            // Flash effect
+            supplierInput.classList.add('bg-indigo-50', 'border-indigo-300');
+            setTimeout(() => supplierInput.classList.remove('bg-indigo-50', 'border-indigo-300'), 1000);
+        }
+
+        // --- BRAND AUTOCOMPLETE LOGIC ---
+        // Deprecated: We now use standard Django ModelChoiceField select widgets.
+        // However, if we need client-side enhancements (like search), we can re-implement here.
+        // For now, the standard select works. The previous datalist code is removed to prevent conflicts
+        // with the new dropdown implementation.
+
+        // --- TAB LOGIC ---
+        const tabs = document.querySelectorAll('.tab-btn');
+        const contents = document.querySelectorAll('.tab-content');
+        
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // Remove active class from all tabs
+                tabs.forEach(t => {
+                    t.classList.remove('active');
+                    t.classList.remove('text-indigo-600', 'border-indigo-500');
+                    t.classList.add('text-gray-500', 'border-transparent');
+                });
+                
+                // Add active class to clicked tab
+                tab.classList.add('active');
+                tab.classList.add('text-indigo-600', 'border-indigo-500');
+                tab.classList.remove('text-gray-500', 'border-transparent');
+                
+                // Hide all contents
+                contents.forEach(c => c.classList.add('hidden'));
+                
+                // Show target content
+                const targetId = tab.getAttribute('data-target');
+                document.getElementById(targetId).classList.remove('hidden');
+            });
+        });
+
+        // --- FORMSET LOGIC ---
+        const formsetContainer = document.getElementById('formset-container');
+        const emptyFormTemplate = document.getElementById('empty-form-template').firstElementChild;
+        const addBtn = document.getElementById('add-item-btn');
+        const totalFormsInput = document.getElementById('id_items-TOTAL_FORMS');
+        
+        // Display elements
+        const displaySubtotal = document.getElementById('display-subtotal');
+        const displayTax = document.getElementById('display-tax');
+        const displayGrandTotal = document.getElementById('display-grand-total');
+        
+        // Additional charge inputs
+        const shippingInput = document.getElementById('id_shipping_charges');
+        const handlingInput = document.getElementById('id_handling_charges');
+        const otherInput = document.getElementById('id_other_charges');
+
+        // Add Row
+        addBtn.addEventListener('click', function() {
+            const formIdx = parseInt(totalFormsInput.value);
+            const newRow = emptyFormTemplate.cloneNode(true);
+            
+            newRow.innerHTML = newRow.innerHTML.replace(/__prefix__/g, formIdx);
+            formsetContainer.appendChild(newRow);
+            
+            // Reset searchable wrappers for new row
+            const newWrappers = newRow.querySelectorAll('.searchable-select-wrapper');
+            newWrappers.forEach(newWrapper => {
+                delete newWrapper.dataset.initialized;
+                newWrapper.removeAttribute('data-initialized');
+                
+                // Reset internal elements
+                const searchInput = newWrapper.querySelector('.search-select-input');
+                const select = newWrapper.querySelector('.original-select');
+                if (searchInput) searchInput.value = '';
+                if (select) select.selectedIndex = 0;
+            });
+            
+            totalFormsInput.value = formIdx + 1;
+            
+            // Auto Numbering
+            updateRowNumbers();
+            
+            attachListeners(newRow);
+        });
+
+        // Remove Row (Event Delegation)
+        formsetContainer.addEventListener('click', function(e) {
+            const removeBtn = e.target.closest('.remove-row-btn');
+            if (removeBtn) {
+                const row = removeBtn.closest('.item-row');
+                const deleteInput = row.querySelector('input[name$="-DELETE"]');
+                
+                if (deleteInput) {
+                    deleteInput.checked = true;
+                    row.style.display = 'none';
+                } else {
+                    row.remove();
+                }
+                
+                updateRowNumbers();
+                calculateTotal();
+            }
+        });
+
+        function updateRowNumbers() {
+            const rows = formsetContainer.querySelectorAll('.item-row');
+            let counter = 1;
+            rows.forEach(row => {
+                if (row.style.display !== 'none') {
+                    const numberDiv = row.querySelector('.row-number');
+                    const numberInput = row.querySelector('input[name$="-line_item_number"]');
+                    if (numberDiv) numberDiv.textContent = counter;
+                    if (numberInput) numberInput.value = counter;
+                    counter++;
+                }
+            });
+        }
+
+        function attachListeners(row) {
+            // Initialize Searchable Selects
+            const searchableWrappers = row.querySelectorAll('.searchable-select-wrapper');
+            searchableWrappers.forEach(wrapper => initializeSearchableSelect(wrapper));
+
+            const inputs = row.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                input.addEventListener('input', calculateTotal);
+                input.addEventListener('change', calculateTotal);
+            });
+        }
+
+        function initializeSearchableSelect(wrapper) {
+            const select = wrapper.querySelector('.original-select');
+            const searchInput = wrapper.querySelector('.search-select-input');
+            const dropdown = wrapper.querySelector('.search-select-dropdown');
+            
+            if (wrapper.dataset.initialized === 'true') {
+                 return;
+            }
+            wrapper.dataset.initialized = 'true';
+
+            const options = Array.from(select.options).map(opt => ({
+                value: opt.value,
+                text: opt.text,
+                inputValue: opt.dataset.inputValue // Support custom display text for input
+            }));
+            
+            // Helper to clean up listeners and hide dropdown
+            const closeDropdown = () => {
+                dropdown.classList.add('hidden');
+                // Reset styles
+                dropdown.style.position = ''; 
+                dropdown.style.top = '';
+                dropdown.style.left = '';
+                dropdown.style.width = '';
+                dropdown.style.zIndex = '';
+                
+                window.removeEventListener('scroll', closeDropdown, true);
+                window.removeEventListener('resize', closeDropdown);
+                document.removeEventListener('click', handleDocumentClick);
+            };
+            
+            // Helper to handle outside clicks
+            const handleDocumentClick = (e) => {
+                // If click is outside wrapper AND outside dropdown
+                if (!wrapper.contains(e.target)) {
+                    if (!dropdown.classList.contains('hidden')) {
+                        // Check if current text matches an option
+                        const currentText = searchInput.value.trim().toLowerCase();
+                        const match = options.find(o => (o.inputValue || o.text).toLowerCase() === currentText);
+                        
+                        if (match) {
+                            // Exact match found - sync select
+                            if (select.value !== match.value) {
+                                select.value = match.value;
+                                const event = new Event('change', { bubbles: true });
+                                select.dispatchEvent(event);
+                            }
+                            // Normalize text
+                            searchInput.value = match.inputValue || match.text;
+                        } else {
+                            // No match - Free text entry
+                            // Clear select value (PK) but keep text input
+                            if (select.value !== "") {
+                                select.value = "";
+                                const event = new Event('change', { bubbles: true });
+                                select.dispatchEvent(event);
+                            }
+                        }
+                        closeDropdown();
+                    }
+                }
+            };
+            
+            // Helper to calculate position dynamically to escape overflow
+            const updatePosition = () => {
+                const rect = searchInput.getBoundingClientRect();
+                dropdown.style.position = 'fixed';
+                dropdown.style.top = rect.bottom + 'px';
+                dropdown.style.left = rect.left + 'px';
+                dropdown.style.width = rect.width + 'px';
+                dropdown.style.zIndex = '9999'; // High z-index to stay on top
+            };
+
+            function renderOptions(filterText = '') {
+                dropdown.innerHTML = '';
+                // Filter by text OR inputValue
+                const filtered = options.filter(opt => 
+                    (opt.inputValue || opt.text).toLowerCase().includes(filterText.toLowerCase())
+                );
+                
+                if (filtered.length === 0) {
+                    const noRes = document.createElement('div');
+                    noRes.className = 'px-3 py-2 text-xs text-gray-500';
+                    noRes.textContent = 'No results found';
+                    dropdown.appendChild(noRes);
+                } else {
+                    filtered.forEach(opt => {
+                        const div = document.createElement('div');
+                        div.className = 'px-3 py-2 text-xs hover:bg-gray-100 cursor-pointer text-gray-700';
+                        div.textContent = opt.text; // Dropdown always shows full text (e.g. "123 - Desc")
+                        div.dataset.value = opt.value;
+                        
+                        if (select.value === opt.value) {
+                            div.classList.add('bg-indigo-50', 'text-indigo-700', 'font-medium');
+                        }
+                        
+                        div.addEventListener('click', (e) => {
+                            e.stopPropagation(); // Prevent bubbling to document click
+                            select.value = opt.value;
+                            // Use inputValue if present (e.g. "123"), else text
+                            searchInput.value = (opt.inputValue) ? opt.inputValue : ((opt.value === '') ? '' : opt.text);
+                            closeDropdown();
+                            
+                            const event = new Event('change', { bubbles: true });
+                            select.dispatchEvent(event);
+                        });
+                        
+                        dropdown.appendChild(div);
+                    });
+                }
+            }
+            
+            // Initialize input value if select has value
+            const selectedOpt = select.options[select.selectedIndex];
+            if (selectedOpt && selectedOpt.value && searchInput.value === "") {
+                searchInput.value = selectedOpt.dataset.inputValue || selectedOpt.text;
+            }
+
+            searchInput.addEventListener('focus', () => {
+                updatePosition();
+                dropdown.classList.remove('hidden');
+                renderOptions(searchInput.value);
+                
+                // Attach listeners only when open
+                window.addEventListener('scroll', closeDropdown, true);
+                window.addEventListener('resize', closeDropdown);
+                document.addEventListener('click', handleDocumentClick);
+            });
+            
+            searchInput.addEventListener('input', (e) => {
+                renderOptions(e.target.value);
+                updatePosition();
+            });
+        }
+
+        function calculateTotal() {
+            let subtotal = 0;
+            let totalTax = 0;
+            
+            const rows = formsetContainer.querySelectorAll('.item-row');
+            
+            rows.forEach(row => {
+                if (row.style.display === 'none') return;
+                
+                const unitPriceInput = row.querySelector('input[name$="-unit_price"]');
+                const quantityInput = row.querySelector('input[name$="-quantity_ordered"]');
+                const discountRateInput = row.querySelector('input[name$="-discount_rate"]');
+                const taxRateInput = row.querySelector('input[name$="-tax_rate"]');
+                const rowTotalDiv = row.querySelector('.row-total');
+                
+                if (unitPriceInput && quantityInput) {
+                    const price = parseFloat(unitPriceInput.value) || 0;
+                    const qty = parseFloat(quantityInput.value) || 0;
+                    const base = price * qty;
+                    
+                    let discountAmount = 0;
+                    const discountRate = parseFloat(discountRateInput?.value) || 0;
+                    discountAmount = base * (discountRate / 100);
+                    
+                    const taxable = Math.max(0, base - discountAmount);
+                    
+                    const taxRate = parseFloat(taxRateInput?.value) || 0;
+                    const taxAmount = taxable * (taxRate / 100);
+                    
+                    const rowTotal = taxable + taxAmount;
+                    
+                    if (rowTotalDiv) rowTotalDiv.textContent = rowTotal.toFixed(2);
+                    
+                    subtotal += taxable;
+                    totalTax += taxAmount;
+                }
+            });
+            
+            const shipping = parseFloat(shippingInput?.value) || 0;
+            const handling = parseFloat(handlingInput?.value) || 0;
+            const other = parseFloat(otherInput?.value) || 0;
+            
+            const grandTotal = subtotal + totalTax + shipping + handling + other;
+            
+            if (displaySubtotal) displaySubtotal.textContent = subtotal.toFixed(2);
+            if (displayTax) displayTax.textContent = totalTax.toFixed(2);
+            if (displayGrandTotal) displayGrandTotal.textContent = grandTotal.toFixed(2);
+        }
+
+        // Attach listeners to charge inputs
+        [shippingInput, handlingInput, otherInput].forEach(input => {
+            if(input) {
+                input.addEventListener('input', calculateTotal);
+                input.addEventListener('change', calculateTotal);
+            }
+        });
+
+        // Initialize
+        const existingRows = formsetContainer.querySelectorAll('.item-row');
+        existingRows.forEach(attachListeners);
+        updateRowNumbers();
+        calculateTotal();
+    });
+</script>
+{% endblock %}

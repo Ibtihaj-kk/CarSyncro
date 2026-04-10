@@ -1,0 +1,93 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-black tracking-tight">Manual Purchase Orders</h1>
+        <div class="flex gap-2">
+            <a href="{% url 'procurement:vendor_buyer_orders' %}" 
+               class="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center">
+                <i class="fas fa-shopping-bag mr-2"></i> My Procurement Orders
+            </a>
+            <a href="{% url 'procurement:vendor_manual_purchase_create' %}" 
+               class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg transition-colors flex items-center">
+                <i class="fas fa-plus mr-2"></i> Create Manual PO
+            </a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Type</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Order #</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Supplier</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Total</th>
+                        <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Payment</th>
+                        <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for order in unified_orders %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-0.5 text-[9px] font-bold rounded-full uppercase tracking-tighter
+                                {% if order.type == 'Manual' %}bg-purple-100 text-purple-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+                                {{ order.type }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ order.number }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ order.date|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-700 font-medium">
+                            {{ order.supplier }}
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm font-bold text-gray-900">
+                            {{ order.currency }} {{ order.total|intcomma }}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                                {% if order.payment_status|lower == 'completed' or order.payment_status|lower == 'paid' %}bg-green-100 text-green-800
+                                {% elif order.payment_status|lower == 'pending' %}bg-yellow-100 text-yellow-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ order.payment_status|default:"Pending"|title }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                                {% if order.status|lower == 'delivered' or order.status|lower == 'completed' %}bg-green-100 text-green-800
+                                {% elif order.status|lower == 'cancelled' %}bg-red-100 text-red-800
+                                {% else %}bg-blue-100 text-blue-800{% endif %}">
+                                {{ order.status|title }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <div class="flex justify-end gap-2">
+                                <a href="{{ order.detail_url }}" 
+                                   class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors">
+                                    View
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="px-6 py-8 text-center text-gray-500">
+                            No orders found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

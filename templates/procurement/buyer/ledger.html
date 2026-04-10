@@ -1,0 +1,94 @@
+{% extends 'vendors/base.html' %}
+
+{% block title %}Procurement Ledger{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-black tracking-tight">Procurement Ledger</h1>
+        <p class="text-sm text-gray-500 mt-1">Track all financial and inventory movements</p>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 border-b border-gray-100 text-xs uppercase text-gray-500 font-semibold">
+                        <th class="px-6 py-4">Date</th>
+                        <th class="px-6 py-4">Type</th>
+                        <th class="px-6 py-4">Reference</th>
+                        <th class="px-6 py-4">Description</th>
+                        <th class="px-6 py-4 text-right">Tax</th>
+                        <th class="px-6 py-4 text-right">Discount</th>
+                        <th class="px-6 py-4 text-right">Debit (Out)</th>
+                        <th class="px-6 py-4 text-right">Credit (In)</th>
+                        <th class="px-6 py-4 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for entry in ledger_entries %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ entry.date|date:"Y-m-d H:i" }}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if entry.type == 'financial' %}
+                                <span class="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full font-bold"><i class="fas fa-dollar-sign mr-1"></i> Finance</span>
+                            {% else %}
+                                <span class="px-2 py-1 bg-purple-100 text-purple-700 text-xs rounded-full font-bold"><i class="fas fa-box mr-1"></i> Inventory</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-sm font-medium text-gray-900">
+                            {{ entry.reference }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600">
+                            {{ entry.description }}
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm text-gray-600">
+                            {% if entry.tax and entry.tax != '0.00' %}
+                                {{ entry.tax }} {% if entry.currency %}{{ entry.currency }}{% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm text-gray-600">
+                            {% if entry.discount and entry.discount != '0.00' %}
+                                {{ entry.discount }} {% if entry.currency %}{{ entry.currency }}{% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm font-medium text-red-600">
+                            {% if entry.is_debit %}
+                                - {{ entry.amount }} {% if entry.currency %}{{ entry.currency }}{% else %}{{ entry.unit }}{% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm font-medium text-green-600">
+                            {% if not entry.is_debit %}
+                                + {{ entry.amount }} {% if entry.currency %}{{ entry.currency }}{% else %}{{ entry.unit }}{% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">{{ entry.status|title }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                            <div class="flex flex-col items-center justify-center">
+                                <i class="fas fa-book-open text-4xl text-gray-300 mb-4"></i>
+                                <p>No ledger entries found.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

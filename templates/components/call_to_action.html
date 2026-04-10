@@ -1,0 +1,45 @@
+{% extends "components/base_component.html" %}
+
+{% block component_content %}
+<div class="max-w-6xl mx-auto px-6 relative overflow-hidden rounded-[2rem] {% if component.background_image %}bg-black{% elif component.background_color == 'light' %}bg-gray-100{% elif component.background_color == 'dark' %}bg-gray-900{% elif component.background_color == 'brand' %}bg-blue-600{% else %}bg-gray-50 border border-gray-100{% endif %}">
+    
+    {% if component.background_image %}
+    <div class="absolute inset-0 z-0">
+        <img src="{{ component.background_image.url }}" class="w-full h-full object-cover opacity-40 mix-blend-overlay">
+    </div>
+    {% endif %}
+
+    <div class="relative z-10 py-16 md:py-24 px-8 md:px-16 flex flex-col lg:flex-row items-center justify-between gap-12">
+        
+        <div class="lg:w-2/3 text-center lg:text-left space-y-6 {% if component.background_color in 'dark,brand' or component.background_image %}text-white{% else %}text-gray-900{% endif %}">
+            <h2 class="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">
+                {{ component.headline }}
+            </h2>
+            {% if component.description %}
+            <p class="text-lg md:text-xl opacity-90 max-w-2xl mx-auto lg:mx-0">
+                {{ component.description }}
+            </p>
+            {% endif %}
+        </div>
+
+        <div class="lg:w-1/3 flex justify-center lg:justify-end shrink-0">
+            <a href="{{ component.button_link }}" 
+               class="inline-flex items-center justify-center px-10 py-5 rounded-full font-bold text-lg transition-all transform hover:scale-105 shadow-xl hover:shadow-2xl
+               {% if component.button_style == 'primary' %}
+                    {% if component.background_color == 'brand' %}bg-white text-blue-600 hover:bg-gray-50
+                    {% else %}bg-blue-600 text-white hover:bg-blue-700{% endif %}
+               {% elif component.button_style == 'secondary' %}
+                    bg-black text-white hover:bg-gray-800
+               {% else %}
+                    bg-transparent border-2 
+                    {% if component.background_color in 'dark,brand' or component.background_image %}border-white text-white hover:bg-white hover:text-black
+                    {% else %}border-black text-black hover:bg-black hover:text-white{% endif %}
+               {% endif %}">
+                {{ component.button_text }}
+                <i class="fas fa-arrow-right ml-3"></i>
+            </a>
+        </div>
+        
+    </div>
+</div>
+{% endblock %}

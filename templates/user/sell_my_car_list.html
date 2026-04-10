@@ -1,0 +1,81 @@
+{% extends 'user/base.html' %}
+
+{% block title %}My Car | CarSyncro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(15,23,42,0.06); }
+    .btn-outline { border:1px solid #111827; color:#111827; border-radius:10px; padding:8px 14px; text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+    .btn-outline:hover { background:#111827; color:#fff; }
+</style>
+{% endblock %}
+
+{% block page_title %}
+<h1>My Car</h1>
+<p>Manage your car sale listings and post new vehicles quickly.</p>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:12px; flex-wrap:wrap;">
+        <h3 style="margin:0; font-size:20px; font-weight:800;">My Car Listings</h3>
+        <a href="{% url 'users:sell-my-car-create' %}" class="btn-black">
+            <i class="fas fa-plus"></i> Add Vehicle
+        </a>
+    </div>
+
+    {% if listings %}
+    <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr style="background:#f8f9fb;">
+                    <th style="text-align:left; padding:12px; font-size:12px; color:#7a7a7a; text-transform:uppercase;">Title</th>
+                    <th style="text-align:left; padding:12px; font-size:12px; color:#7a7a7a; text-transform:uppercase;">Price</th>
+                    <th style="text-align:left; padding:12px; font-size:12px; color:#7a7a7a; text-transform:uppercase;">Mileage</th>
+                    <th style="text-align:left; padding:12px; font-size:12px; color:#7a7a7a; text-transform:uppercase;">Status</th>
+                    <th style="text-align:left; padding:12px; font-size:12px; color:#7a7a7a; text-transform:uppercase;">Posted</th>
+                    <th style="text-align:right; padding:12px; font-size:12px; color:#7a7a7a; text-transform:uppercase;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for listing in listings %}
+                <tr style="border-top:1px solid #eceef3;">
+                    <td style="padding:12px; font-weight:700;">{{ listing.title }}</td>
+                    <td style="padding:12px;">{{ listing.price }}</td>
+                    <td style="padding:12px;">{{ listing.kilometers }} km</td>
+                    <td style="padding:12px; text-transform:capitalize;">
+                        {% if listing.status == 'draft' %}Stock{% else %}{{ listing.status|default:'-' }}{% endif %}
+                    </td>
+                    <td style="padding:12px;">{{ listing.created_at|date:"d M Y" }}</td>
+                    <td style="padding:12px; text-align:right;">
+                        <a href="{% url 'users:sell-my-car-detail' listing.slug %}" style="margin-right:10px; color:#111827;"><i class="fas fa-eye"></i></a>
+                        <a href="{% url 'users:sell-my-car-edit' listing.slug %}" style="margin-right:10px; color:#111827;"><i class="fas fa-edit"></i></a>
+                        <a href="{% url 'users:sell-my-car-delete' listing.slug %}" style="color:#b91c1c;"><i class="fas fa-trash"></i></a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj and page_obj.paginator.num_pages > 1 %}
+    <div style="display:flex; justify-content:center; gap:8px; margin-top:18px; flex-wrap:wrap;">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}" class="btn-outline">Previous</a>
+        {% endif %}
+        <span style="padding:8px 10px; font-weight:700;">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}" class="btn-outline">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div style="text-align:center; padding:40px 12px;">
+        <i class="fas fa-car-side" style="font-size:40px; color:#d1d5db; margin-bottom:10px;"></i>
+        <h3 style="margin:0 0 8px 0;">No car listings yet</h3>
+        <p style="margin:0 0 16px 0; color:#6b7280;">Post your first car listing and start receiving offers.</p>
+        <a href="{% url 'users:sell-my-car-create' %}" class="btn-black"><i class="fas fa-plus"></i> Add Vehicle</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,848 @@
+{% load static %}
+{% load vendor_currency %}
+{% load vendor_employee_permissions %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CarSyncro - Vendor Portal</title>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon-cs.png' %}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- HTMX for dynamic interactions -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f9fafb;
+            color: #1f2937;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af;
+        }
+
+        /* Sidebar Transitions */
+        #sidebar {
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #sidebar.collapsed {
+            width: 80px;
+        }
+
+        #sidebar.collapsed .nav-text,
+        #sidebar.collapsed .logo-text,
+        #sidebar.collapsed .section-label {
+            display: none;
+            opacity: 0;
+        }
+
+        #sidebar.collapsed .nav-link {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        #sidebar.collapsed .nav-link i {
+            margin-right: 0;
+            font-size: 1.25rem;
+        }
+
+        .nav-link {
+            transition: all 0.2s;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            background-color: #f3f4f6;
+            color: #000;
+        }
+
+        .nav-link.active {
+            background-color: #000;
+            color: #fff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border-radius: 0.75rem;
+        }
+
+        .nav-link.active i {
+            color: #fff;
+        }
+
+        /* Profile completion progress bar styles */
+        .profile-completion-bar {
+            animation: slideInRight 0.3s ease-out;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .progress-bar-fill {
+            transition: width 0.5s ease-in-out;
+        }
+
+        .profile-completion-bar:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(251, 146, 60, 0.15);
+        }
+    </style>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body class="bg-gray-50 font-sans text-gray-900 antialiased">
+
+    <div id="view-dashboard" class="flex h-screen bg-gray-100 overflow-hidden">
+
+        <aside id="sidebar"
+            class="bg-white border-r border-gray-200 flex flex-col w-72 fixed md:relative z-30 h-full hidden md:flex transition-all duration-300">
+
+            <div class="h-16 flex items-center px-6 border-b border-gray-100 overflow-hidden">
+                <div class="flex items-center gap-3">
+                    {% if user.business_partners.first.logo %}
+                    <img src="{{ user.business_partners.first.logo.url }}" alt="Vendor Logo"
+                        class="h-8 w-auto object-contain flex-shrink-0">
+                    {% else %}
+                    <img src="{% static 'images/favicon-cs.png' %}" alt="Vendor Logo"
+                        class="h-8 w-auto object-contain flex-shrink-0">
+                    {% endif %}
+                    <span class="logo-text text-lg font-extrabold tracking-tight">
+                        {% if user.business_partners.first.name %}
+                        {{ user.business_partners.first.name }}
+                        {% else %}
+                        CarSyncro
+                        {% endif %}
+                    </span>
+                </div>
+
+                <button onclick="toggleMobileMenu()"
+                    class="md:hidden p-2 rounded-lg text-red-500 hover:bg-red-50 focus:outline-none ml-auto">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto py-6 px-4">
+
+                {% vendor_has_permission 'dashboard' as can_view_dashboard %}
+                {% if can_view_dashboard %}
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('main')">
+                        <span>Main</span>
+                        <i id="sidebar-section-icon-main" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-main" class="space-y-1">
+                        <a href="{% url 'business_partners:vendor_dashboard' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-th-large w-6 text-center"></i>
+                            <span class="nav-text ml-3">Dashboard</span>
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% vendor_has_permission 'stock.inventory' as can_view_inventory %}
+                {% vendor_has_permission 'stock.products' as can_view_products %}
+                {% vendor_has_permission 'stock.procurement' as can_view_procurement %}
+                {% vendor_has_permission 'sales.orders' as can_view_orders %}
+                {% vendor_has_permission 'sales.leads' as can_view_leads %}
+                {% vendor_has_permission 'sales.discounts' as can_view_discounts %}
+                {% vendor_has_permission 'marketing.campaigns' as can_view_marketing %}
+                {% vendor_has_permission 'reports' as can_view_reports %}
+
+                {% if can_view_inventory or can_view_products or can_view_procurement or can_view_orders or can_view_leads or can_view_reports or can_view_discounts or can_view_marketing %}
+                
+                <!-- Parts Stock & Source Section -->
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('parts-stock')">
+                        <span>Parts Stock & Source</span>
+                        <i id="sidebar-section-icon-parts-stock" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-parts-stock" class="space-y-1 hidden">
+                        {% if can_view_inventory %}
+                        <a href="{% url 'business_partners:vendor_inventory_overview' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-box w-6 text-center"></i>
+                            <span class="nav-text ml-3">Stock & Source</span>
+                        </a>
+                        {% endif %}
+
+                        <a href="{% url 'procurement:buyer_vendor_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-address-book w-6 text-center"></i>
+                            <span class="nav-text ml-3">Manual Vendors</span>
+                        </a>
+
+                        <a href="{% url 'procurement:vendor_manual_purchase_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-file-invoice-dollar w-6 text-center"></i>
+                            <span class="nav-text ml-3">Purchase Orders</span>
+                        </a>
+                        
+                        <a href="{% url 'returns:vendor_my_returns' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-history w-6 text-center"></i>
+                            <span class="nav-text ml-3">Purchase Returns</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Parts Sales Section -->
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('parts-sales')">
+                        <span>Parts Sales</span>
+                        <i id="sidebar-section-icon-parts-sales" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-parts-sales" class="space-y-1 hidden">
+                        {% vendor_has_permission 'procurement.sell' as can_view_selling %}
+                        {% if can_view_selling %}
+                        <a href="{% url 'procurement:vendor_dashboard' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-file-invoice w-6 text-center"></i>
+                            <span class="nav-text ml-3">Parts Quotation</span>
+                        </a>
+                        {% endif %}
+
+                        {% if can_view_leads %}
+                        <a href="{% url 'business_partners:manual_sale_create' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-dollar w-6 text-center"></i>
+                            <span class="nav-text ml-3">Retail Sale</span>
+                        </a>
+                        {% endif %}
+
+                        {% if can_view_orders %}
+                        <a href="{% url 'business_partners:vendor_orders_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-shopping-cart w-6 text-center"></i>
+                            <span class="nav-text ml-3">Orders</span>
+                            {% if stats.pending_processing_count > 0 %}
+                            <span
+                                class="nav-text ml-auto bg-red-500 text-white py-0.5 px-2 rounded-full text-xs font-bold">{{ stats.pending_processing_count }}</span>
+                            {% endif %}
+                        </a>
+                        {% endif %}
+                        
+                        {% vendor_has_permission 'sales.orders' as can_view_orders %}
+                        {% if can_view_orders %}
+                        <a href="{% url 'returns:vendor_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-undo w-6 text-center"></i>
+                            <span class="nav-text ml-3">Sales Returns</span>
+                        </a>
+                        {% endif %}
+
+                        {% if can_view_reports %}
+                        <a href="{% url 'business_partners:vendor_order_analytics' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-chart-bar w-6 text-center"></i>
+                            <span class="nav-text ml-3">Order Analytics</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Vehicles Section -->
+                {% vendor_has_permission 'stock.inventory' as can_view_vehicles %}
+                {% if can_view_vehicles or can_view_orders or can_view_leads or can_view_reports %}
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('vehicles')">
+                        <span>Vehicles</span>
+                        <i id="sidebar-section-icon-vehicles" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-vehicles" class="space-y-1 hidden">
+                        {% if can_view_vehicles %}
+                        <a href="{% url 'business_partners:vendor_vehicle_dashboard' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-car w-6 text-center"></i>
+                            <span class="nav-text ml-3">Vehicle Dashboard</span>
+                        </a>
+                        {% endif %}
+
+                        {% if can_view_leads %}
+                        <a href="#"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1 opacity-60 cursor-not-allowed">
+                            <i class="fas fa-dollar w-6 text-center"></i>
+                            <span class="nav-text ml-3">Retail Sale</span>
+                            <span class="ml-auto text-[10px] bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded-full">Soon</span>
+                        </a>
+                        {% endif %}
+
+                        {% if can_view_orders %}
+                        <a href="#"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1 opacity-60 cursor-not-allowed">
+                            <i class="fas fa-shopping-cart w-6 text-center"></i>
+                            <span class="nav-text ml-3">Orders</span>
+                            <span class="ml-auto text-[10px] bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded-full">Soon</span>
+                        </a>
+                        {% endif %}
+
+                        {% if can_view_reports %}
+                        <a href="#"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1 opacity-60 cursor-not-allowed">
+                            <i class="fas fa-chart-bar w-6 text-center"></i>
+                            <span class="nav-text ml-3">Order Analytics</span>
+                            <span class="ml-auto text-[10px] bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded-full">Soon</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- CRM -->
+                {% if can_view_leads %}
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('crm')">
+                        <span>CRM</span>
+                        <i id="sidebar-section-icon-crm" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-crm" class="space-y-1 hidden">
+                        <a href="{% url 'business_partners:vendor_customers_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-users w-6 text-center"></i>
+                            <span class="nav-text ml-3">Customers</span>
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% vendor_has_permission 'finance.dashboard' as can_view_finance_dashboard %}
+                {% vendor_has_permission 'finance.ledger' as can_view_ledger %}
+                {% vendor_has_permission 'finance.payouts' as can_view_payouts %}
+                {% vendor_has_permission 'finance.commissions' as can_view_commissions %}
+                {% vendor_has_permission 'finance.taxes' as can_view_taxes %}
+                {% if can_view_finance_dashboard or can_view_ledger or can_view_payouts or can_view_commissions or can_view_taxes %}
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('finance')">
+                        <span>Finance</span>
+                        <i id="sidebar-section-icon-finance" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-finance" class="space-y-1 hidden">
+                        {% if can_view_finance_dashboard %}
+                        <a href="{% url 'business_partners:vendor_finance_dashboard' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-wallet w-6 text-center"></i>
+                            <span class="nav-text ml-3">Business Wallet</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_payouts %}
+                        <a href="{% url 'business_partners:vendor_settlement_statements' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-file-alt w-6 text-center"></i>
+                            <span class="nav-text ml-3">Settlement Statements</span>
+                        </a>
+                        <a href="{% url 'finance:submit_cod_settlement' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-hand-holding-usd w-6 text-center"></i>
+                            <span class="nav-text ml-3">Submit Settlement</span>
+                        </a>
+                        <a href="{% url 'business_partners:vendor_payout_tracking' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-money-bill-wave w-6 text-center"></i>
+                            <span class="nav-text ml-3">Payout Tracking</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_commissions %}
+                        <a href="{% url 'business_partners:vendor_commission_breakdown' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-percentage w-6 text-center"></i>
+                            <span class="nav-text ml-3">Commissions</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_taxes %}
+                        <a href="{% url 'business_partners:vendor_tax_summary' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-receipt w-6 text-center"></i>
+                            <span class="nav-text ml-3">Taxes</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_ledger %}
+                        <a href="{% url 'business_partners:vendor_finance_ledger' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-book w-6 text-center"></i>
+                            <span class="nav-text ml-3">Ledger</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_payouts %}
+                        <a href="{% url 'business_partners:vendor_bank_setup' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-university w-6 text-center"></i>
+                            <span class="nav-text ml-3">Bank Setup</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_finance_dashboard %}
+                        <a href="{% url 'business_partners:vendor_earnings' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-book w-6 text-center"></i>
+                            <span class="nav-text ml-3">Account Ledger</span>
+                        </a>
+                        <a href="{% url 'business_partners:vendor_invoices' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-file-invoice-dollar w-6 text-center"></i>
+                            <span class="nav-text ml-3">Invoices</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% vendor_has_permission 'employees' as can_view_employees %}
+                {% vendor_has_permission 'roles' as can_view_roles %}
+                {% vendor_has_permission 'locations' as can_view_locations %}
+                {% if can_view_employees or can_view_roles or can_view_locations %}
+                <div class="mb-6">
+                    <button type="button"
+                        class="section-label px-4 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between w-full"
+                        onclick="toggleSidebarSection('company_setup')">
+                        <span>Company Setup</span>
+                        <i id="sidebar-section-icon-company_setup" class="fas fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+
+                    <div id="sidebar-section-company_setup" class="space-y-1 hidden">
+                        {% if can_view_employees %}
+                        <a href="{% url 'vendor_employees:employee_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-users w-6 text-center"></i>
+                            <span class="nav-text ml-3">Employees</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_roles %}
+                        <a href="{% url 'vendor_employees:role_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-user-shield w-6 text-center"></i>
+                            <span class="nav-text ml-3">Employee Roles</span>
+                        </a>
+                        {% endif %}
+                        
+                        {% if can_view_locations %}
+                        <a href="{% url 'vendor_employees:location_list' %}"
+                            class="nav-link sidebar-link flex items-center px-4 py-2.5 text-gray-600 rounded-xl font-medium mb-1">
+                            <i class="fas fa-warehouse w-6 text-center"></i>
+                            <span class="nav-text ml-3">Locations Setup</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </nav>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-gray-100">
+                <button onclick="toggleSidebar()"
+                    class="flex items-center justify-center w-full py-2 text-gray-500 hover:text-black hover:bg-gray-50 rounded-lg transition-colors">
+                    <i class="fas fa-indent text-lg" id="collapse-icon"></i>
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative w-full">
+
+            <header
+                class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-2 shadow-sm z-10">
+                <div class="flex items-center">
+                    <button onclick="toggleMobileMenu()"
+                        class="md:hidden text-gray-500 hover:text-black mr-4 focus:outline-none p-2">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                    <button onclick="toggleSidebar()"
+                        class="hidden md:block p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-black focus:outline-none ml-auto">
+                        <i class="fas fa-bars"></i>
+                    </button>&nbsp;&nbsp;
+                    <h2 class="text-lg font-semibold text-gray-800">{% block header_title %}Overview{% endblock %}</h2>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    {% block header_actions %}{% endblock %}
+                    <!-- Profile Completion Progress Bar -->
+                    {% if profile_completion_percentage and profile_completion_percentage < 100 %} <div
+                        class="hidden md:flex items-center space-x-2 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 profile-completion-bar">
+                        <div class="flex items-center space-x-2">
+                            <i class="fas fa-exclamation-circle text-orange-500 text-sm"></i>
+                            <span class="text-xs font-medium text-orange-700">Profile: {{ profile_completion_percentage }} %</span>
+                        </div>
+                        <div class="w-20 bg-orange-200 rounded-full h-2">
+                            <div class="bg-orange-500 h-2 rounded-full progress-bar-fill"
+                                style="width: {{ profile_completion_percentage }}%"></div>
+                        </div>
+                        <a href="{% url 'business_partners:vendor_settings' %}"
+                            class="text-xs text-orange-600 hover:text-orange-800 font-medium hover:underline">
+                            Complete
+                        </a>
+                </div>
+                {% endif %}
+
+                <!-- Mobile Profile Completion Alert -->
+                {% if profile_completion_percentage and profile_completion_percentage < 100 %} <div
+                    class="md:hidden flex items-center">
+                    <a href="{% url 'business_partners:vendor_profile' %}"
+                        class="flex items-center space-x-1 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1">
+                        <i class="fas fa-exclamation-circle text-orange-500 text-xs"></i>
+                        <span class="text-xs font-medium text-orange-700">{{ profile_completion_percentage }}%</span>
+                    </a>
+    </div>
+    {% endif %}
+
+    <!-- Currency Selector
+    <div class="flex items-center">
+        <form method="get" action="{% url 'parts:set_country_currency' %}" style="display:flex; align-items:center; gap:6px;">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <select name="currency" onchange="this.form.submit()" style="border:1px solid #ddd; border-radius:6px; padding:4px 8px; font-size:12px; background:#fff; min-width:80px;">
+                <option value="">Currency</option>
+                {% for currency in available_currencies %}
+                <option value="{{ currency.code }}" {% if current_currency and current_currency.code == currency.code %}selected{% endif %}>{{ currency.code }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div> -->
+
+    <button class="p-2 text-gray-400 hover:text-black relative">
+        <i class="fas fa-bell text-lg"></i>
+        {% if stats.critical_notifications > 0 %}
+        <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+        {% endif %}
+    </button>
+
+    <div class="h-8 w-px bg-gray-200 mx-2"></div>
+
+    <div class="relative">
+        <button onclick="toggleUserDropdown()" class="flex items-center focus:outline-none">
+            <div class="text-right mr-3 hidden sm:block">
+                <p class="text-sm font-bold text-gray-900">
+                    {% if vendor_profile and vendor_profile.business_partner %}
+                    {{ vendor_profile.business_partner.name }}
+                    {% elif user.business_partners.first %}
+                    {{ user.business_partners.first.name }}
+                    {% else %}
+                    {% if user.is_authenticated %}{{ user.get_full_name|default:user.email|default:"AutoPro Parts Ltd" }}{% else %}AutoPro Parts Ltd{% endif %}
+                    {% endif %}
+                </p>
+                <p
+                    class="text-xs 
+                                    {% if vendor_profile and vendor_profile.is_approved %}text-green-600{% else %}text-yellow-600{% endif %} font-medium">
+                    {% if vendor_profile %}
+                    {% if vendor_profile.is_approved %}Verified Vendor{% else %}Pending Approval{% endif %}
+                    {% else %}
+                    Vendor Account
+                    {% endif %}
+                </p>
+            </div>
+            <div
+                class="h-10 w-10 rounded-full bg-gray-800 text-white flex items-center justify-center font-bold border-2 border-white shadow-sm hover:ring-2 hover:ring-black transition overflow-hidden">
+                {% if user.business_partners.first.logo %}
+                <img src="{{ user.business_partners.first.logo.url }}" alt="Profile" class="w-full h-full object-cover">
+                {% else %}
+                <img src="{% static 'images/favicon-cs.png' %}" alt="Profile" class="w-full h-full object-cover">
+                {% endif %}
+            </div>
+            <i class="fas fa-chevron-down ml-2 text-xs text-gray-400"></i>
+        </button>
+
+        <div id="user-dropdown"
+            class="hidden absolute right-0 mt-3 w-48 bg-white rounded-lg shadow-xl py-2 z-50 ring-1 ring-black ring-opacity-5 transform origin-top-right transition-all">
+            <div class="px-4 py-2 border-b border-gray-100 sm:hidden">
+                <p class="text-sm font-bold text-gray-900">
+                    {% if vendor_profile and vendor_profile.business_partner %}
+                    {{ vendor_profile.business_partner.name }}
+                    {% elif user.business_partners.first %}
+                    {{ user.business_partners.first.name }}
+                    {% else %}
+                    {% if user.is_authenticated %}{{ user.get_full_name|default:user.email|default:"AutoPro Parts Ltd" }}{% else %}AutoPro Parts Ltd{% endif %}
+                    {% endif %}
+                </p>
+            </div>
+            <a href="{% url 'business_partners:vendor_profile' %}"
+                class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-black">
+                <i class="fas fa-user-circle mr-2 text-gray-400"></i> Profile
+            </a>
+            {% vendor_has_permission 'settings' as can_view_settings %}
+            {% if can_view_settings %}
+            <a href="{% url 'business_partners:vendor_settings' %}"
+                class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-black">
+                <i class="fas fa-cog mr-2 text-gray-400"></i> Settings
+            </a>
+            {% endif %}
+            <div class="border-t border-gray-100 my-1"></div>
+            <a href="{% url 'business_partners:vendor_logout' %}"
+                class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                <i class="fas fa-sign-out-alt mr-2"></i> Logout
+            </a>
+        </div>
+    </div>
+    </div>
+    </header>
+
+    <div class="flex-1 overflow-y-auto p-4 sm:p-8 bg-gray-100" onclick="closeDropdownsIfOpen()">
+        {% if messages %}
+        <div class="mb-6 space-y-2">
+            {% for message in messages %}
+            <div
+                class="p-4 rounded-lg border flex items-center gap-3 {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-700{% elif message.tags == 'success' %}bg-green-50 border-green-200 text-green-700{% elif message.tags == 'warning' %}bg-yellow-50 border-yellow-200 text-yellow-700{% else %}bg-blue-50 border-blue-200 text-blue-700{% endif %}">
+                {% if message.tags == 'error' %}
+                <i class="fas fa-exclamation-circle text-lg"></i>
+                {% elif message.tags == 'success' %}
+                <i class="fas fa-check-circle text-lg"></i>
+                {% elif message.tags == 'warning' %}
+                <i class="fas fa-exclamation-triangle text-lg"></i>
+                {% else %}
+                <i class="fas fa-info-circle text-lg"></i>
+                {% endif %}
+                <span class="font-medium">{{ message }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}
+        {% endblock %}
+
+        <div class="mt-8 text-center text-xs text-gray-400 pb-8">&copy; Powered by Corporate Dock LLC-2025 All rights
+            Reserved</div>
+    </div>
+    </main>
+
+    <div id="sidebar-overlay" onclick="toggleMobileMenu()"
+        class="hidden fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"></div>
+    </div>
+
+
+    <script>
+
+        // ==========================================
+        // 1. IMPROVED MOBILE SIDEBAR LOGIC
+        // ==========================================
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+
+            if (sidebar.classList.contains('hidden')) {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('flex', 'fixed', 'inset-y-0', 'left-0');
+                sidebar.classList.remove('relative');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('flex', 'fixed', 'inset-y-0', 'left-0');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 2. DESKTOP COLLAPSE LOGIC
+        // ==========================================
+        const sidebarSectionKeys = ['main', 'parts', 'procurement', 'vehicles', 'sales', 'vehicle_sales', 'crm', 'users', 'finance', 'company_setup'];
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const logoText = document.querySelector('.logo-text');
+            const navTexts = document.querySelectorAll('.nav-text');
+            const sectionLabels = document.querySelectorAll('.section-label');
+            const collapseIcon = document.getElementById('collapse-icon');
+
+            if (sidebar.classList.contains('w-72')) {
+                sidebar.classList.remove('w-72');
+                sidebar.classList.add('w-20', 'collapsed');
+                if (logoText) logoText.classList.add('hidden');
+                navTexts.forEach(text => text.classList.add('hidden'));
+                sectionLabels.forEach(label => label.classList.add('hidden'));
+                if (collapseIcon) {
+                    collapseIcon.classList.remove('fa-indent');
+                    collapseIcon.classList.add('fa-outdent');
+                }
+                localStorage.setItem('vendorSidebarCollapsed', 'true');
+            } else {
+                sidebar.classList.remove('w-20', 'collapsed');
+                sidebar.classList.add('w-72');
+                if (logoText) logoText.classList.remove('hidden');
+                navTexts.forEach(text => text.classList.remove('hidden'));
+                sectionLabels.forEach(label => label.classList.remove('hidden'));
+                if (collapseIcon) {
+                    collapseIcon.classList.remove('fa-outdent');
+                    collapseIcon.classList.add('fa-indent');
+                }
+                sidebarSectionKeys.forEach(applySidebarSectionState);
+                localStorage.setItem('vendorSidebarCollapsed', 'false');
+            }
+        }
+
+        function toggleSidebarSection(sectionKey) {
+            const sidebar = document.getElementById('sidebar');
+            const body = document.getElementById(`sidebar-section-${sectionKey}`);
+            const icon = document.getElementById(`sidebar-section-icon-${sectionKey}`);
+            if (!body || !icon) return;
+
+            if (sidebar && sidebar.classList.contains('collapsed')) {
+                return;
+            }
+
+            const isCollapsed = body.classList.contains('hidden');
+            if (isCollapsed) {
+                body.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+                localStorage.setItem(`vendorSidebarSection.${sectionKey}`, 'expanded');
+            } else {
+                body.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+                localStorage.setItem(`vendorSidebarSection.${sectionKey}`, 'collapsed');
+            }
+        }
+
+        function applySidebarSectionState(sectionKey) {
+            const body = document.getElementById(`sidebar-section-${sectionKey}`);
+            const icon = document.getElementById(`sidebar-section-icon-${sectionKey}`);
+            if (!body || !icon) return;
+
+            const defaultState = sectionKey === 'main' ? 'expanded' : 'collapsed';
+            const state = localStorage.getItem(`vendorSidebarSection.${sectionKey}`) || defaultState;
+            if (state === 'collapsed') {
+                body.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+            } else {
+                body.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+            }
+        }
+
+
+        // ==========================================
+        // 3. USER DROPDOWN LOGIC
+        // ==========================================
+        function toggleUserDropdown() {
+            const dropdown = document.getElementById('user-dropdown');
+            if (dropdown.classList.contains('hidden')) {
+                dropdown.classList.remove('hidden');
+            } else {
+                dropdown.classList.add('hidden');
+            }
+        }
+
+        function closeDropdownsIfOpen() {
+            const dropdown = document.getElementById('user-dropdown');
+            if (!dropdown.classList.contains('hidden')) {
+                dropdown.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 5. AUTO-ACTIVE LINK HIGHLIGHTER (UPDATED FOR DJANGO)
+        // ==========================================
+
+        // Restore sidebar collapsed state on page load
+        function restoreSidebarState() {
+            const isCollapsed = localStorage.getItem('vendorSidebarCollapsed') === 'true';
+            if (isCollapsed) {
+                const sidebar = document.getElementById('sidebar');
+                const logoText = document.querySelector('.logo-text');
+                const navTexts = document.querySelectorAll('.nav-text');
+                const sectionLabels = document.querySelectorAll('.section-label');
+                const collapseIcon = document.getElementById('collapse-icon');
+
+                sidebar.classList.remove('w-72');
+                sidebar.classList.add('w-20', 'collapsed');
+                if (logoText) logoText.classList.add('hidden');
+                navTexts.forEach(text => text.classList.add('hidden'));
+                sectionLabels.forEach(label => label.classList.add('hidden'));
+                if (collapseIcon) {
+                    collapseIcon.classList.remove('fa-indent');
+                    collapseIcon.classList.add('fa-outdent');
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Restore sidebar state first
+            restoreSidebarState();
+
+            const sidebar = document.getElementById('sidebar');
+            const isSidebarCollapsed = sidebar && sidebar.classList.contains('collapsed');
+            if (!isSidebarCollapsed) {
+                sidebarSectionKeys.forEach(applySidebarSectionState);
+            }
+
+            // Get current path
+            const currentPath = window.location.pathname;
+
+            const sidebarLinks = document.querySelectorAll('.nav-link');
+
+            sidebarLinks.forEach(link => {
+                const linkHref = link.getAttribute('href');
+
+                if (linkHref !== '/' && currentPath.includes(linkHref)) {
+                    link.classList.add('active');
+                }
+                else if (linkHref === '/business-partners/vendor/dashboard/' && currentPath === '/business-partners/vendor/dashboard/') {
+                    link.classList.add('active');
+                }
+            });
+
+            const activeLink = document.querySelector('.nav-link.active');
+            if (activeLink) {
+                for (const sectionKey of sidebarSectionKeys) {
+                    const body = document.getElementById(`sidebar-section-${sectionKey}`);
+                    if (body && body.contains(activeLink)) {
+                        body.classList.remove('hidden');
+                        const icon = document.getElementById(`sidebar-section-icon-${sectionKey}`);
+                        if (icon) icon.classList.add('rotate-180');
+                        break;
+                    }
+                }
+            }
+        });
+    </script>
+    {%block extra_js%}{%endblock%}
+</body>
+
+</html>

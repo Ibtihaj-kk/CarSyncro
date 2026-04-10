@@ -1,0 +1,245 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6">
+        <a href="{% url 'procurement:buyer_dashboard' %}" class="text-gray-500 hover:text-black mb-4 inline-block text-sm font-medium transition-colors">
+            <i class="fas fa-arrow-left mr-2"></i> Back to Dashboard
+        </a>
+        <h1 class="text-2xl font-bold text-black tracking-tight">Manual Vendor Creation</h1>
+        <p class="text-sm text-gray-500 mt-1">Create a new vendor account manually.</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-6">
+        {% csrf_token %}
+        
+        <!-- Account Information -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Account Information</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.business_email.label }}</label>
+                    {{ form.business_email }}
+                    {% if form.business_email.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.business_email.errors.0 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Business Information -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Business Details</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.business_name.label }}</label>
+                    {{ form.business_name }}
+                    {% if form.business_name.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.business_name.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.business_phone.label }}</label>
+                    {{ form.business_phone }}
+                    {% if form.business_phone.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.business_phone.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.currency.label }}</label>
+                    {{ form.currency }}
+                    {% if form.currency.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.currency.errors.0 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Location -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Location</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.country.label }}</label>
+                    {{ form.country }}
+                    {% if form.country.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.country.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.city.label }}</label>
+                    {{ form.city }}
+                    {% if form.city.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.city.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                 <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.city_area.label }}</label>
+                    {{ form.city_area }}
+                    {% if form.city_area.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.city_area.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.postal_code.label }}</label>
+                    {{ form.postal_code }}
+                    {% if form.postal_code.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.postal_code.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.address.label }}</label>
+                    {{ form.address }}
+                    {% if form.address.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.address.errors.0 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Legal & Documents -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 border-b pb-2">Legal & Documents</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.commercial_register_no.label }}</label>
+                    {{ form.commercial_register_no }}
+                    {% if form.commercial_register_no.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.commercial_register_no.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.tax_id_no.label }}</label>
+                    {{ form.tax_id_no }}
+                    {% if form.tax_id_no.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.tax_id_no.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.commercial_register_file.label }}</label>
+                    {{ form.commercial_register_file }}
+                    {% if form.commercial_register_file.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.commercial_register_file.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{{ form.tax_certificate_file.label }}</label>
+                    {{ form.tax_certificate_file }}
+                    {% if form.tax_certificate_file.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.tax_certificate_file.errors.0 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-end">
+            <button type="submit" class="bg-black hover:bg-gray-800 text-white px-6 py-3 rounded-xl font-bold shadow-lg transition-transform transform hover:-translate-y-0.5">
+                Create Vendor
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const countrySelect = document.getElementById('id_country');
+        const currencySelect = document.getElementById('id_currency');
+        const citySelect = document.getElementById('id_city');
+        const cityAreaSelect = document.getElementById('id_city_area');
+
+        // Currency Map
+        const currencyMap = {
+            'AE': 'AED',
+            'SA': 'SAR',
+            'QA': 'QAR',
+            'OM': 'OMR',
+            'BH': 'BHD',
+            'PK': 'PKR',
+            'US': 'USD'
+        };
+
+        function autoSelectCurrency(countryCode) {
+            if (!currencySelect) return;
+            const currencyCode = currencyMap[countryCode];
+            if (currencyCode) {
+                currencySelect.value = currencyCode;
+            }
+        }
+
+        function fetchCities(countryCode) {
+            if (!countryCode) {
+                citySelect.innerHTML = '<option value="" disabled selected>Select City</option>';
+                return;
+            }
+
+            fetch(`/parts/ajax/cities/?country_code=${countryCode}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.cities.length > 0) {
+                        citySelect.innerHTML = '<option value="" disabled selected>Select City</option>';
+                        data.cities.forEach(city => {
+                            const option = document.createElement('option');
+                            option.value = city.id;
+                            option.textContent = city.name;
+                            citySelect.appendChild(option);
+                        });
+                        // Clear Area select
+                        if(cityAreaSelect) {
+                             cityAreaSelect.innerHTML = '<option value="" disabled selected>Select Area</option>';
+                        }
+                    } else {
+                        citySelect.innerHTML = '<option value="" disabled selected>No cities available</option>';
+                    }
+                })
+                .catch(error => console.error('Error fetching cities:', error));
+        }
+
+        function fetchAreas(cityId) {
+            if (!cityId || !cityAreaSelect) return;
+
+            fetch(`/parts/ajax/city-areas/?city_id=${cityId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.areas.length > 0) {
+                        cityAreaSelect.innerHTML = '<option value="">Select Area</option>';
+                        data.areas.forEach(area => {
+                            const option = document.createElement('option');
+                            option.value = area.id;
+                            option.textContent = area.name;
+                            cityAreaSelect.appendChild(option);
+                        });
+                    } else {
+                        cityAreaSelect.innerHTML = '<option value="">No areas available</option>';
+                    }
+                })
+                .catch(error => console.error('Error fetching areas:', error));
+        }
+
+        if (countrySelect) {
+            countrySelect.addEventListener('change', function() {
+                autoSelectCurrency(this.value);
+                fetchCities(this.value);
+            });
+            
+            // Trigger on load if value exists
+            if(countrySelect.value) {
+                 // Optionally don't trigger fetchCities on load if it resets user selection on edit/error
+                 // But for create it's fine. 
+                 // Actually if form errors return, we might lose city selection if we reset it.
+                 // Ideally we should check if city has value.
+                 if(!citySelect.value) {
+                    autoSelectCurrency(countrySelect.value);
+                    fetchCities(countrySelect.value);
+                 }
+            }
+        }
+
+        if (citySelect) {
+            citySelect.addEventListener('change', function() {
+                fetchAreas(this.value);
+            });
+        }
+    });
+</script>
+{% endblock %}

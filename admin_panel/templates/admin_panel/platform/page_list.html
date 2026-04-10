@@ -1,0 +1,76 @@
+{% extends "admin_panel/base.html" %}
+
+{% block title %}Pages | CarSyncro Admin{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-8">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Pages</h1>
+        <p class="text-sm text-gray-500 mt-1">Manage dynamic content and landing pages.</p>
+    </div>
+    <div class="flex gap-4">
+        <a href="{% url 'admin_panel:page_create' %}" class="bg-black text-white px-4 py-2 rounded-lg font-medium hover:bg-gray-800 transition-colors flex items-center gap-2">
+            <i class="fas fa-plus"></i>
+            Create Page
+        </a>
+    </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-100">
+                    <th class="py-4 px-6 font-semibold">Title</th>
+                    <th class="py-4 px-6 font-semibold">Path</th>
+                    <th class="py-4 px-6 font-semibold">Status</th>
+                    <th class="py-4 px-6 font-semibold">Template</th>
+                    <th class="py-4 px-6 font-semibold">Last Modified</th>
+                    <th class="py-4 px-6 font-semibold text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for page in pages %}
+                <tr class="hover:bg-gray-50 transition-colors group">
+                    <td class="py-4 px-6">
+                        <div class="font-medium text-gray-900">{{ page.title }}</div>
+                        {% if page.parent %}
+                        <div class="text-xs text-gray-500 mt-0.5">Parent: {{ page.parent.title }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="py-4 px-6 text-sm text-gray-600 font-mono">{{ page.full_path }}</td>
+                    <td class="py-4 px-6">
+                        {% if page.status == 'published' %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Published</span>
+                        {% elif page.status == 'draft' %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Draft</span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">{{ page.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-4 px-6 text-sm text-gray-600">{{ page.get_template_type_display }}</td>
+                    <td class="py-4 px-6 text-sm text-gray-500">{{ page.modified_at|date:"M d, Y" }}</td>
+                    <td class="py-4 px-6 text-right space-x-2">
+                        <a href="{% url 'admin_panel:page_edit' page.id %}" class="text-blue-600 hover:text-blue-800 p-2" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <a href="{% url 'admin:page-preview' page.id %}" target="_blank" class="text-gray-600 hover:text-gray-900 p-2" title="Preview">
+                            <i class="fas fa-external-link-alt"></i>
+                        </a>
+                        <a href="{% url 'admin_panel:page_delete' page.id %}" class="text-red-600 hover:text-red-800 p-2" title="Delete">
+                            <i class="fas fa-trash-alt"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="py-8 text-center text-gray-500">
+                        No pages found. Create your first page to get started.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

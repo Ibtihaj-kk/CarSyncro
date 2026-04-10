@@ -1,0 +1,28 @@
+<nav class="bg-white shadow-lg">
+    <div class="container mx-auto px-4">
+        <div class="flex justify-between items-center h-16">
+            <div class="flex space-x-8">
+                {% for item in navigation %}
+                    {% if item.children %}
+                    <div class="relative group">
+                        <button class="text-gray-700 hover:text-gray-900 px-3 py-2 font-medium">
+                            {{ item.title }}
+                        </button>
+                        <div class="absolute left-0 mt-2 w-48 rounded-md shadow-lg bg-white hidden group-hover:block z-50">
+                            {% for child in item.children %}
+                            <a href="{{ child.url }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                {{ child.title }}
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <a href="{{ item.url }}" class="text-gray-700 hover:text-gray-900 px-3 py-2 font-medium">
+                        {{ item.title }}
+                    </a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</nav>

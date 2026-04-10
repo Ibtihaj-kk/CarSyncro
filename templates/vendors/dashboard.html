@@ -1,0 +1,562 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+{% load math_filters %}
+{% load vendor_employee_permissions %}
+
+{% block title %}Dashboard | CarSyncro{% endblock %}
+
+{% block content %}
+<!-- Unified Verification Banner -->
+{% if show_verification_banner %}
+<div class="mb-6 {% if verification_deadline_passed %}bg-red-50 border-red-400{% else %}bg-yellow-50 border-yellow-400{% endif %} border-l-4 rounded-lg p-4 shadow-sm">
+    <div class="flex items-start">
+        <div class="flex-shrink-0">
+            <i class="fas {% if verification_deadline_passed %}fa-exclamation-circle text-red-400{% else %}fa-clock text-yellow-400{% endif %} text-lg"></i>
+        </div>
+        <div class="ml-3 flex-1">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="text-base font-semibold {% if verification_deadline_passed %}text-red-800{% else %}text-yellow-800{% endif %}">
+                        {% if verification_deadline_passed %}Verification Deadline Passed{% else %}Email Verification Required{% endif %}
+                    </h3>
+                    <div class="mt-1 text-sm {% if verification_deadline_passed %}text-red-700{% else %}text-yellow-700{% endif %}">
+                        {% if verification_deadline_passed %}
+                        <p>Your 3-day verification window has expired. Your account is now deactivated. Please contact admin to activate.</p>
+                        {% else %}
+                        <p>Please verify your email address within 3 days of registration. You have <strong>{{ verification_days_left }} day{{ verification_days_left|pluralize }}</strong> remaining.</p>
+                        {% endif %}
+                    </div>
+                </div>
+                <button onclick="this.closest('.bg-yellow-50, .bg-red-50').style.display='none'"
+                    class="{% if verification_deadline_passed %}text-red-400 hover:text-red-600{% else %}text-yellow-400 hover:text-yellow-600{% endif %}">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            {% if not verification_deadline_passed %}
+            <div class="mt-3 flex space-x-3">
+                <form action="{% url 'business_partners:vendor_profile' %}" method="post" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" name="resend_verification"
+                        class="inline-flex items-center px-3 py-2 text-sm font-medium text-yellow-800 bg-yellow-100 border-yellow-300 hover:bg-yellow-200 border rounded-md transition-colors">
+                        Resend Verification Email <i class="fas fa-paper-plane ml-2"></i>
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Approval Status Banner -->
+{% if not is_approved %}
+<div class="mb-6 {% if is_verification_expired %}bg-red-50 border-red-400{% else %}bg-yellow-50 border-yellow-400{% endif %} border-l-4 rounded-lg p-4 shadow-sm">
+    <div class="flex items-start">
+        <div class="flex-shrink-0">
+            {% if is_verification_expired %}
+            <i class="fas fa-clock text-red-400 text-lg"></i>
+            {% else %}
+            <i class="fas fa-exclamation-triangle text-yellow-400 text-lg"></i>
+            {% endif %}
+        </div>
+        <div class="ml-3 flex-1">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="text-base font-semibold {% if is_verification_expired %}text-red-800{% else %}text-yellow-800{% endif %}">
+                        {% if is_verification_expired %}
+                        Verification Period Expired
+                        {% else %}
+                        Verification Pending
+                        {% endif %}
+                    </h3>
+                    <div class="mt-1 text-sm {% if is_verification_expired %}text-red-700{% else %}text-yellow-700{% endif %}">
+                        {% if is_verification_expired %}
+                        <p>The 3-day verification period for your account has expired. Please contact support to complete your verification and avoid service interruption.</p>
+                        {% else %}
+                        <p>Your application is under review. You have a <strong>3-day verification window</strong> to be approved. 
+                           Time remaining: <strong>{{ remaining_time.days }}d {{ remaining_time.seconds|divide:3600|floatformat:0 }}h</strong>
+                        </p>
+                        {% endif %}
+                    </div>
+                </div>
+                <button onclick="this.closest('.bg-yellow-50, .bg-red-50').style.display='none'"
+                    class="{% if is_verification_expired %}text-red-400 hover:text-red-600{% else %}text-yellow-400 hover:text-yellow-600{% endif %}">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="mt-3 flex space-x-3">
+                <a href="{% url 'business_partners:vendor_registration_status' %}"
+                    class="inline-flex items-center px-3 py-2 text-sm font-medium {% if is_verification_expired %}text-red-800 bg-red-100 border-red-300 hover:bg-red-200{% else %}text-yellow-800 bg-yellow-100 border-yellow-300 hover:bg-yellow-200{% endif %} border rounded-md transition-colors">
+                    View Application Status <i class="fas fa-arrow-right ml-2"></i>
+                </a>
+                <button class="text-sm {% if is_verification_expired %}text-red-700 hover:text-red-800{% else %}text-yellow-700 hover:text-yellow-800{% endif %} underline">
+                    Learn more about vendor approval
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="mb-8 flex flex-col sm:flex-row justify-between sm:items-end gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Dashboard</h1>
+        <p class="text-gray-500 text-sm">Here's what's happening with your store today.</p>
+    </div>
+    <div class="flex gap-2">
+        <button onclick="openPersonalizeModal()" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm">
+            <i class="fas fa-cog mr-2 text-gray-400"></i> Personalize
+        </button>
+    </div>
+</div>
+
+<div id="dashboardTiles" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Order Tiles -->
+    {% vendor_has_permission 'sales.orders' as can_view_orders %}
+    {% if can_view_orders %}
+    <a href="{% url 'business_partners:vendor_orders_list' %}"
+        data-tile-id="total_orders"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Total Orders</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-gray-900">{{ stats.total_orders|default:"0"|compact_number }}</h3>
+            </div>
+            <div class="p-2 bg-green-50 rounded-lg text-green-600"><i class="fas fa-shopping-bag"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs {% if stats.order_growth >= 0 %}text-green-600{% else %}text-red-600{% endif %} font-bold">
+            <i class="fas {% if stats.order_growth >= 0 %}fa-arrow-up{% else %}fa-arrow-down{% endif %} mr-1"></i> 
+            {{ stats.order_growth|abs_val }}% vs last week
+        </div>
+    </a>
+
+    <a href="{% url 'business_partners:vendor_orders_list' %}"
+        data-tile-id="delivered_orders"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Delivered Orders</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-green-600">{{ stats.delivered_count|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-green-50 rounded-lg text-green-600"><i class="fas fa-check-circle"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Successfully fulfilled</div>
+    </a>
+    {% endif %}
+
+    <!-- Finance Tiles -->
+    {% vendor_has_permission 'reports' as can_view_reports %}
+    {% if can_view_reports %}
+    <a href="{% url 'business_partners:vendor_order_analytics' %}"
+        data-tile-id="monthly_sales"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition relative">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-black-400">{% vendor_currency_symbol %}</span>
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Monthly Sales</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-yellow-600">{% vendor_currency_compact_value stats.monthly_sales_raw|default:0 convert=True %}</h3>
+            </div>
+        </div>
+        <div class="mt-4 flex items-center text-xs {% if stats.sales_growth >= 0 %}text-green-600{% else %}text-red-600{% endif %} font-bold">
+            <i class="fas {% if stats.sales_growth >= 0 %}fa-arrow-up{% else %}fa-arrow-down{% endif %} mr-1"></i> 
+            {{ stats.sales_growth|abs_val }}% vs last month
+        </div>
+    </a>
+    {% endif %}
+
+    {% vendor_has_permission 'finance.ledger' as can_view_ledger %}
+    {% if can_view_ledger and stats.wallet_balance is not None %}
+    <a href="{% url 'business_partners:vendor_finance_dashboard' %}"
+        data-tile-id="wallet_balance"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition relative">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-black-400">{% vendor_currency_symbol %}</span>
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Wallet Balance</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-indigo-600">{% vendor_currency_compact_value stats.wallet_balance|default:0 %}</h3>
+            </div>
+            <div class="p-2 bg-indigo-50 rounded-lg text-indigo-600"><i class="fas fa-wallet"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Available for withdrawal</div>
+    </a>
+    {% endif %}
+
+    <!-- Inventory Tiles -->
+    {% vendor_has_permission 'stock.inventory' as can_view_inventory %}
+    {% if can_view_inventory %}
+    <a href="{% url 'business_partners:vendor_inventory_list' %}"
+        data-tile-id="inventory_value"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition relative">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-black-400">{% vendor_currency_symbol %}</span>
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Inventory Value</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-blue-600">{% vendor_currency_compact_value stats.total_value_raw|default:0 %}</h3>
+            </div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Across {{ stats.active_parts|default:"0"|compact_number }} active SKUs</div>
+    </a>
+
+    <a href="{% url 'business_partners:vendor_inventory_list' %}?stock=low"
+        data-tile-id="low_stock"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Low Stock</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-orange-500">{{ stats.low_stock|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-orange-50 rounded-lg text-orange-500"><i class="fas fa-layer-group"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-orange-500 font-bold">Items needing restock</div>
+    </a>
+    {% endif %}
+
+    <!-- Procurement Tiles -->
+    {% vendor_has_permission 'procurement.sell' as can_view_selling %}
+    {% if can_view_selling %}
+    <a href="{% url 'procurement:vendor_rfq_list' %}"
+        data-tile-id="open_rfqs"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition relative">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Open RFQs</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-purple-600">{{ stats.open_rfq_count|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-purple-50 rounded-lg text-purple-600"><i class="fas fa-file-invoice"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Invitations to bid</div>
+    </a>
+
+    <a href="{% url 'procurement:vendor_po_list' %}"
+        data-tile-id="active_pos"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition relative">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Active POs</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-blue-600">{{ stats.active_po_count|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-blue-50 rounded-lg text-blue-600"><i class="fas fa-truck-loading"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Orders in progress</div>
+    </a>
+    {% endif %}
+
+    {% vendor_has_permission 'sales.orders' as can_view_orders %}
+    {% if can_view_orders %}
+    <a href="{% url 'returns:vendor_list' %}"
+        data-tile-id="returns_management"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Return Requests</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-orange-600">{{ stats.pending_returns|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-orange-50 rounded-lg text-orange-600"><i class="fas fa-undo"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Items returned by customers</div>
+    </a>
+    {% endif %}
+
+    <!-- Summary & Action Tiles -->
+    {% if can_view_orders %}
+    <a href="{% url 'business_partners:vendor_orders_list' %}"
+        data-tile-id="pending_actions"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-red-500 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Pending Action</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-red-500">{{ stats.pending_actions|default:"0"|compact_number }}</h3>
+            </div>
+            <div class="p-2 bg-red-50 rounded-lg text-red-500"><i class="fas fa-exclamation-triangle"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-red-500 font-bold">Requires immediate attention</div>
+    </a>
+    {% endif %}
+
+    {% vendor_has_permission 'sales.leads' as can_view_leads %}
+    {% if can_view_leads %}
+    <a href="{% url 'business_partners:vendor_customers_list' %}"
+        data-tile-id="total_customers"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Total Customers</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-purple-600">{{ stats.total_customers|default:"0" }}</h3>
+            </div>
+            <div class="p-2 bg-purple-50 rounded-lg text-purple-600"><i class="fas fa-users"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Unique customers reached</div>
+    </a>
+    {% endif %}
+
+    {% vendor_has_permission 'finance.taxes' as can_view_taxes %}
+    {% if can_view_taxes %}
+    <a href="{% url 'business_partners:vendor_finance_dashboard' %}"
+        data-tile-id="tax_collection"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition relative">
+        <span class="absolute top-4 right-4 text-md font-extrabold text-black-400">{% vendor_currency_symbol %}</span>
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Tax Collection</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-teal-600">{% vendor_currency_compact_value tax_payable|default:0 %}</h3>
+            </div>
+            <div class="p-2 bg-teal-50 rounded-lg text-teal-600"><i class="fas fa-file-invoice-dollar"></i></div>
+        </div>
+        <div class="mt-4 flex items-center text-xs text-gray-500">Total tax collected (30d)</div>
+    </a>
+    {% endif %}
+
+    {% vendor_has_permission 'settings' as can_view_settings %}
+    {% if can_view_settings %}
+    <a href="{% url 'business_partners:vendor_profile' %}"
+        data-tile-id="profile_completion"
+        class="dashboard-tile block bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-gray-200 transition">
+        <div class="flex justify-between items-start">
+            <div>
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider">Profile Status</p>
+                <h3 class="mt-2 text-2xl font-extrabold text-gray-900">{{ profile_completion_percentage }}%</h3>
+            </div>
+            <div class="p-2 bg-gray-50 rounded-lg text-gray-600"><i class="fas fa-user-edit"></i></div>
+        </div>
+        <div class="mt-4 w-full bg-gray-200 rounded-full h-1.5">
+            <div class="bg-black h-1.5 rounded-full" style="width: {{ profile_completion_percentage }}%"></div>
+        </div>
+    </a>
+    {% endif %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+    <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-lg font-bold text-gray-800">Revenue Analytics</h3>
+            <select class="bg-gray-50 border-none text-sm rounded-md px-3 py-1 text-gray-500 outline-none">
+                <option>Last 6 Months</option>
+            </select>
+        </div>
+        <div class="h-64 w-full"><canvas id="revenueChart"></canvas></div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <h3 class="text-lg font-bold text-gray-800 mb-6">Order Fulfillment</h3>
+        <div class="h-48 w-full flex justify-center relative">
+            <canvas id="statusChart"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span class="text-xl font-bold text-gray-800">{{ stats.total_fulfillment|default:"0" }}</span>
+                <span class="text-xs text-gray-400">Total</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Personalization Modal -->
+<div id="personalizeModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+        <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+            <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+        </div>
+        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+        <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                <div class="sm:flex sm:items-start">
+                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+                        <h3 class="text-lg leading-6 font-bold text-gray-900 mb-4">Personalize Dashboard</h3>
+                        <p class="text-sm text-gray-500 mb-6">Choose which tiles you want to see and their order.</p>
+                        
+                        <div id="personalizeList" class="space-y-3">
+                            <!-- Items will be injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                <button type="button" onclick="savePersonalization()" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-4 py-2 bg-black text-base font-bold text-white hover:bg-gray-800 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm transition">
+                    Save Changes
+                </button>
+                <button type="button" onclick="closePersonalizeModal()" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // ==========================================
+    // CHART CONFIG
+    // ==========================================
+    const ctxRevenue = document.getElementById('revenueChart').getContext('2d');
+    new Chart(ctxRevenue, {
+        type: 'line',
+        data: {
+            labels: {{ stats.revenue_labels | safe }},
+        datasets: [{
+            label: 'Revenue',
+            data: {{ stats.revenue_data | safe }},
+        borderColor: 'black',
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        fill: true,
+        tension: 0.4
+                }]
+            },
+        options: { responsive: true, plugins: { legend: { display: false } }, maintainAspectRatio: false }
+        });
+
+    const ctxStatus = document.getElementById('statusChart').getContext('2d');
+    new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+            labels: ['Delivered', 'Pending'],
+            datasets: [{
+                data: [{{ stats.delivered_count }}, {{ stats.pending_processing_count }}],
+        backgroundColor: ['#10B981', '#EF4444'],
+        borderWidth: 0,
+        hoverOffset: 4
+    }]
+            },
+        options: { responsive: true, cutout: '75%', plugins: { legend: { display: false } }, maintainAspectRatio: false }
+        });
+
+    // ==========================================
+    // DASHBOARD PERSONALIZATION
+    // ==========================================
+    const DEFAULT_TILES = [
+        { id: 'total_orders', label: 'Total Orders', visible: true },
+        { id: 'delivered_orders', label: 'Delivered Orders', visible: true },
+        { id: 'monthly_sales', label: 'Monthly Sales', visible: true },
+        { id: 'wallet_balance', label: 'Wallet Balance', visible: true },
+        { id: 'inventory_value', label: 'Inventory Value', visible: true },
+        { id: 'low_stock', label: 'Low Stock', visible: true },
+        { id: 'open_rfqs', label: 'Open RFQs', visible: true },
+        { id: 'active_pos', label: 'Active POs', visible: true },
+        { id: 'returns_management', label: 'Return Requests', visible: true },
+        { id: 'pending_actions', label: 'Pending Action', visible: true },
+        { id: 'total_customers', label: 'Total Customers', visible: true },
+        { id: 'tax_collection', label: 'Tax Collection', visible: true },
+        { id: 'profile_completion', label: 'Profile Status', visible: true }
+    ];
+
+    function getPersonalization() {
+        const saved = localStorage.getItem('vendor_dashboard_tiles');
+        if (!saved) return DEFAULT_TILES;
+        
+        try {
+            let config = JSON.parse(saved);
+            const defaultIds = DEFAULT_TILES.map(item => item.id);
+            const savedIds = config.map(item => item.id);
+            
+            // 1. Filter out tiles that no longer exist in DEFAULT_TILES
+            let filteredConfig = config.filter(item => defaultIds.includes(item.id));
+            
+            // 2. Add new tiles from DEFAULT_TILES that aren't in saved config
+            const newTiles = DEFAULT_TILES.filter(item => !savedIds.includes(item.id));
+            
+            return [...filteredConfig, ...newTiles];
+        } catch (e) {
+            return DEFAULT_TILES;
+        }
+    }
+
+    function applyPersonalization() {
+        const config = getPersonalization();
+        const container = document.getElementById('dashboardTiles');
+        const tiles = Array.from(container.querySelectorAll('.dashboard-tile'));
+        
+        // Clear container and re-append in order
+        config.forEach(item => {
+            const tile = tiles.find(t => t.dataset.tileId === item.id);
+            if (tile) {
+                tile.style.display = item.visible ? 'block' : 'none';
+                container.appendChild(tile);
+            }
+        });
+    }
+
+    function openPersonalizeModal() {
+        const config = getPersonalization();
+        const listContainer = document.getElementById('personalizeList');
+        listContainer.innerHTML = '';
+
+        config.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200 cursor-move transition-all duration-200 personalize-item';
+            div.draggable = true;
+            div.dataset.id = item.id;
+            div.innerHTML = `
+                <div class="flex items-center pointer-events-none">
+                    <i class="fas fa-grip-vertical text-gray-400 mr-3"></i>
+                    <span class="text-sm font-bold text-gray-700">${item.label}</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="${item.id}" ${item.visible ? 'checked' : ''} class="sr-only peer personalization-checkbox">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-black"></div>
+                </label>
+            `;
+            listContainer.appendChild(div);
+        });
+
+        document.getElementById('personalizeModal').classList.remove('hidden');
+        initDraggable();
+    }
+
+    function closePersonalizeModal() {
+        document.getElementById('personalizeModal').classList.add('hidden');
+    }
+
+    function initDraggable() {
+        const items = document.querySelectorAll('.personalize-item');
+        let dragSrcEl = null;
+
+        items.forEach(item => {
+            item.addEventListener('dragstart', function(e) {
+                dragSrcEl = this;
+                e.dataTransfer.effectAllowed = 'move';
+                this.classList.add('opacity-50');
+            });
+
+            item.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                return false;
+            });
+
+            item.addEventListener('drop', function(e) {
+                e.preventDefault();
+                if (dragSrcEl !== this) {
+                    const list = document.getElementById('personalizeList');
+                    const allItems = Array.from(list.children);
+                    const fromIndex = allItems.indexOf(dragSrcEl);
+                    const toIndex = allItems.indexOf(this);
+
+                    if (fromIndex < toIndex) {
+                        this.after(dragSrcEl);
+                    } else {
+                        this.before(dragSrcEl);
+                    }
+                }
+                return false;
+            });
+
+            item.addEventListener('dragend', function() {
+                this.classList.remove('opacity-50');
+            });
+        });
+    }
+
+    function savePersonalization() {
+        const listItems = document.querySelectorAll('.personalize-item');
+        const newConfig = Array.from(listItems).map(item => ({
+            id: item.dataset.id,
+            label: item.querySelector('span').innerText,
+            visible: item.querySelector('.personalization-checkbox').checked
+        }));
+
+        localStorage.setItem('vendor_dashboard_tiles', JSON.stringify(newConfig));
+        applyPersonalization();
+        closePersonalizeModal();
+    }
+
+    // Initial apply
+    document.addEventListener('DOMContentLoaded', applyPersonalization);
+</script>
+{% endblock %}

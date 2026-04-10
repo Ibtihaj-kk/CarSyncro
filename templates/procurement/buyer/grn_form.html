@@ -1,0 +1,137 @@
+{% extends 'procurement/buyer/dashboard.html' %}
+{% load crispy_forms_tags %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6">
+        <a href="{% url 'procurement:buyer_po_detail' po.pk %}" class="text-gray-500 hover:text-gray-700">
+            <i class="fas fa-arrow-left mr-2"></i> Cancel & Return
+        </a>
+        <h1 class="text-2xl font-bold text-gray-800 mt-4">Receive Goods for PO {{ po.po_number }}</h1>
+    </div>
+
+    <form method="post" class="space-y-6">
+        {% csrf_token %}
+        
+        <!-- Header Info -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-800 mb-6 flex items-center">
+                <i class="fas fa-box-open mr-2 text-gray-400"></i> Receipt Details
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                        {{ form.received_date.label }}
+                    </label>
+                    {{ form.received_date }}
+                    {% if form.received_date.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.received_date.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                        {{ form.delivery_note_number.label }}
+                    </label>
+                    {{ form.delivery_note_number }}
+                    {% if form.delivery_note_number.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ form.delivery_note_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                        {{ form.notes.label }}
+                    </label>
+                    {{ form.notes }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Line Items -->
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+            <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <h3 class="font-semibold text-gray-800 flex items-center">
+                    <i class="fas fa-list mr-2 text-gray-400"></i> Items to Receive
+                </h3>
+            </div>
+            
+            {{ items_formset.management_form }}
+            
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50 border-b border-gray-100">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-1/3">Item</th>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Qty Ordered</th>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Unit Price</th>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Received So Far</th>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Receiving Now</th>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider w-32">Rejected</th>
+                            <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Rejection Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for item_form in items_formset %}
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="px-6 py-4">
+                                {{ item_form.id }}
+                                {{ item_form.po_item }}
+                                <div class="text-sm font-semibold text-gray-900">
+                                    {% if item_form.initial.po_item.part %}
+                                        {{ item_form.initial.po_item.part.parts_number }}
+                                        <div class="text-xs font-normal text-gray-500">{{ item_form.initial.po_item.part.material_description }}</div>
+                                    {% else %}
+                                        {{ item_form.initial.po_item.part_description }}
+                                    {% endif %}
+                                    <!-- Tax/Discount Info -->
+                                    <div class="mt-1 text-[10px] text-gray-500">
+                                        {% if item_form.initial.po_item.tax_rate > 0 %}
+                                            <span class="mr-2">Tax: {{ item_form.initial.po_item.tax_rate }}% ({{ item_form.initial.po_item.get_tax_type_display }})</span>
+                                        {% endif %}
+                                        {% if item_form.initial.po_item.discount_rate > 0 %}
+                                            <span>Disc: {{ item_form.initial.po_item.discount_rate }}% ({{ item_form.initial.po_item.get_discount_type_display }})</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-600 font-medium">
+                                {{ item_form.initial.po_item.quantity }}
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-600 font-medium">
+                                {{ item_form.initial.po_item.unit_price }}
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-600 font-medium">
+                                {{ item_form.initial.po_item.quantity_received }}
+                            </td>
+                            <td class="px-6 py-4">
+                                {{ item_form.quantity_received }}
+                                {% if item_form.quantity_received.errors %}
+                                    <p class="text-red-500 text-[10px] mt-1">{{ item_form.quantity_received.errors.0 }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4">
+                                {{ item_form.quantity_rejected }}
+                                {% if item_form.quantity_rejected.errors %}
+                                    <p class="text-red-500 text-[10px] mt-1">{{ item_form.quantity_rejected.errors.0 }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4">
+                                {{ item_form.rejection_reason }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="flex justify-end pt-4 gap-3">
+            <a href="{% url 'procurement:buyer_po_detail' po.pk %}" class="px-6 py-3 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors">
+                Cancel
+            </a>
+            <button type="submit" class="px-6 py-3 bg-black text-white font-bold rounded-lg hover:bg-gray-800 shadow-lg transition-colors">
+                Confirm Receipt
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

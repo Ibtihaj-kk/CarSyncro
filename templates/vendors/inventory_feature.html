@@ -1,0 +1,159 @@
+{% extends "vendors/base.html" %}
+{% load static humanize %}
+{% load vendor_currency %}
+{% load vendor_employee_permissions %}
+
+{% block content %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+        {% vendor_has_permission 'reports' as can_view_reports %}
+        
+        {% if can_view_reports %}
+        <a href="{% url 'business_partners:vendor_order_analytics' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition relative">
+            <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+            <h3 class="text-2xl font-extrabold text-gray-900">{% vendor_currency_compact_value stats.total_revenue convert=True %}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Total Revenue</p>
+            <div class="mt-2 text-[10px] text-gray-400 font-bold">Lifetime earnings</div>
+        </a>
+        <a href="{% url 'business_partners:vendor_order_analytics' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition">
+            <h3 class="text-2xl font-extrabold text-gray-900">{{ stats.total_units|default:"0"|compact_number }}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Units Sold</p>
+            <div class="mt-2 text-[10px] text-gray-400 font-bold">Across all orders</div>
+        </a>
+        <a href="{% url 'business_partners:vendor_order_analytics' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition relative">
+            <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+            <h3 class="text-2xl font-extrabold text-gray-900">{% vendor_currency_compact_value stats.monthly_sales convert=True %}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Monthly Sales</p>
+            <div class="mt-2 flex items-center justify-center text-[10px] {% if stats.sales_growth >= 0 %}text-green-600{% else %}text-red-600{% endif %} font-bold">
+                <i class="fas {% if stats.sales_growth >= 0 %}fa-arrow-up{% else %}fa-arrow-down{% endif %} mr-1"></i> 
+                {{ stats.sales_growth|abs_val }}% vs last month
+            </div>
+        </a>
+        {% else %}
+        <!-- Placeholders for unauthorized users -->
+        <div class="block bg-gray-50 p-6 rounded-xl shadow-sm border border-gray-100 text-center relative opacity-60">
+             <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10"><i class="fas fa-lock"></i></span>
+             <h3 class="text-2xl font-extrabold text-gray-400">---</h3>
+             <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Total Revenue</p>
+        </div>
+        <div class="block bg-gray-50 p-6 rounded-xl shadow-sm border border-gray-100 text-center opacity-60">
+             <h3 class="text-2xl font-extrabold text-gray-400">---</h3>
+             <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Units Sold</p>
+        </div>
+        <div class="block bg-gray-50 p-6 rounded-xl shadow-sm border border-gray-100 text-center relative opacity-60">
+             <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10"><i class="fas fa-lock"></i></span>
+             <h3 class="text-2xl font-extrabold text-gray-400">---</h3>
+             <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Monthly Sales</p>
+        </div>
+        {% endif %}
+
+        {% vendor_has_permission 'stock.inventory' as can_view_inventory %}
+        {% if can_view_inventory %}
+        <a href="{% url 'business_partners:vendor_inventory_list' %}" class="block bg-white p-6 rounded-xl shadow-sm border border-gray-100 text-center hover:shadow-md hover:border-gray-200 transition relative">
+            <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10">{% vendor_currency_symbol %}</span>
+            <h3 class="text-2xl font-extrabold text-gray-900">{% vendor_currency_compact_value stats.inventory_value %}</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Inventory Value</p>
+            <div class="mt-2 text-[10px] text-gray-400 font-bold">{{ stats.active_parts_count|default:"0"|compact_number }} active SKUs</div>
+        </a>
+        {% else %}
+        <div class="block bg-gray-50 p-6 rounded-xl shadow-sm border border-gray-100 text-center relative opacity-60">
+            <span class="absolute top-4 right-4 text-md font-extrabold text-gray-400 z-10"><i class="fas fa-lock"></i></span>
+            <h3 class="text-2xl font-extrabold text-gray-400">---</h3>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Inventory Value</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="max-w-4xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {% vendor_has_permission 'stock.inventory' as can_view_inventory %}
+            {% if can_view_inventory %}
+            <a href="{% url 'business_partners:vendor_inventory_list' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-boxes text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Inventory Management</h3>
+                <p class="text-xs text-gray-500 mt-1">Add, edit, and track stock</p>
+            </a>
+            {% else %}
+            <div class="action-card bg-gray-50 border border-gray-100 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 opacity-60 cursor-not-allowed">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                    <i class="fas fa-lock text-xl text-gray-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-400">Inventory Management</h3>
+                <p class="text-xs text-gray-400 mt-1">Access Restricted</p>
+            </div>
+            {% endif %}
+
+            {% vendor_has_permission 'sales.leads' as can_view_leads %}
+            {% if can_view_leads %}
+            <a href="{% url 'business_partners:manual_sale_create' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-shopping-cart text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Retail Sales</h3>
+                <p class="text-xs text-gray-500 mt-1">Create single or bulk retail sales</p>
+            </a>
+            {% endif %}
+
+            {% vendor_has_permission 'stock.products' as can_view_products %}
+            {% if can_view_products %}
+            <a href="{% url 'business_partners:vendor_parts_list' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-book-open text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Product Management</h3>
+                <p class="text-xs text-gray-500 mt-1">Manage product listings</p>
+            </a>
+            {% else %}
+            <div class="action-card bg-gray-50 border border-gray-100 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 opacity-60 cursor-not-allowed">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                    <i class="fas fa-lock text-xl text-gray-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-400">Product Management</h3>
+                <p class="text-xs text-gray-400 mt-1">Access Restricted</p>
+            </div>
+            {% endif %}
+
+            {% vendor_has_permission 'procurement.buy' as can_view_buying %}
+            {% if can_view_buying %}
+            <a href="{% url 'procurement:buyer_dashboard' %}" class="action-card bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40 group cursor-pointer">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-black group-hover:text-white transition-colors">
+                    <i class="fas fa-shopping-basket text-xl text-gray-600 group-hover:text-white"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800 group-hover:text-black">Procurement</h3>
+                <p class="text-xs text-gray-500 mt-1">Create PRs & RFQs</p>
+            </a>
+            {% endif %}
+
+            <div class="action-card is-disabled bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                    <i class="fas fa-tags text-xl text-gray-600"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800">Offers & Discount Mgmt</h3>
+                <p class="text-xs text-gray-500 mt-1">Create promotions</p>
+                <span class="inline-block mt-3 text-[10px] font-bold uppercase tracking-wider text-gray-600 bg-gray-100 px-3 py-1 rounded-full">Coming soon</span>
+            </div>
+
+            <div class="action-card is-disabled bg-white border border-gray-200 rounded-2xl p-8 shadow-sm flex flex-col items-center justify-center text-center h-40">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                    <i class="fas fa-bullhorn text-xl text-gray-600"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-800">Marketing</h3>
+                <p class="text-xs text-gray-500 mt-1">Campaigns & Ads</p>
+                <span class="inline-block mt-3 text-[10px] font-bold uppercase tracking-wider text-gray-600 bg-gray-100 px-3 py-1 rounded-full">Coming soon</span>
+            </div>
+
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_css %}
+    <style>
+        /* Custom Card Hover Effect */
+        .action-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .action-card:hover { transform: translateY(-4px); box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); }
+        .action-card.is-disabled { opacity: 0.75; }
+        .action-card.is-disabled:hover { transform: none; box-shadow: none; }
+    </style>
+{% endblock %}

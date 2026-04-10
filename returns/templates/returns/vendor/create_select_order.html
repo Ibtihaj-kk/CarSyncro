@@ -1,0 +1,94 @@
+{% extends 'business_partners/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}Start a Return - Vendor Portal{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Start a Return</h2>
+        <p class="text-sm text-gray-500 mt-1">Select a Purchase Order to proceed with your return request.</p>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center">
+            <i class="fas fa-building text-gray-400 mr-2"></i>
+            <h3 class="text-lg font-medium text-gray-900">Eligible Purchase Orders</h3>
+        </div>
+
+        {% if b2b_orders or platform_orders %}
+            <ul class="divide-y divide-gray-200">
+                <!-- Platform Orders (Procurement) -->
+                {% for order in platform_orders %}
+                    <li>
+                        <a href="{% url 'returns:vendor_create_request' order.id %}?type=platform" class="block hover:bg-gray-50 transition-colors duration-150 ease-in-out">
+                            <div class="px-6 py-4 flex items-center justify-between">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <p class="text-sm font-bold text-indigo-600 truncate">Platform Order #{{ order.order_number }}</p>
+                                        <div class="ml-2 flex-shrink-0 flex">
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                {{ order.get_status_display }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <div class="text-sm text-gray-500">
+                                            <span class="mr-4"><i class="far fa-calendar-alt mr-1"></i> {{ order.created_at|date:"M d, Y" }}</span>
+                                            <span><i class="fas fa-box-open mr-1"></i> {{ order.items.count }} Items</span>
+                                        </div>
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {% vendor_currency_value order.total_price from_currency=order.currency %}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ml-5 flex-shrink-0">
+                                    <i class="fas fa-chevron-right text-gray-400"></i>
+                                </div>
+                            </div>
+                        </a>
+                    </li>
+                {% endfor %}
+
+                <!-- Manual B2B Orders -->
+                {% for order in b2b_orders %}
+                    <li>
+                        <a href="{% url 'returns:vendor_create_request' order.id %}?type=po" class="block hover:bg-gray-50 transition-colors duration-150 ease-in-out">
+                            <div class="px-6 py-4 flex items-center justify-between">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <p class="text-sm font-bold text-indigo-600 truncate">PO #{{ order.po_number }}</p>
+                                        <div class="ml-2 flex-shrink-0 flex">
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                {{ order.get_status_display }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <div class="text-sm text-gray-500">
+                                            <span class="mr-4"><i class="far fa-calendar-alt mr-1"></i> {{ order.created_at|date:"M d, Y" }}</span>
+                                            <span><i class="fas fa-box-open mr-1"></i> {{ order.items.count }} Items</span>
+                                        </div>
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {% vendor_currency_value order.grand_total_amount from_currency=order.currency %}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ml-5 flex-shrink-0">
+                                    <i class="fas fa-chevron-right text-gray-400"></i>
+                                </div>
+                            </div>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="p-8 text-center text-gray-500">
+                <i class="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
+                <p>No eligible completed or received purchase orders found for return.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

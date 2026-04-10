@@ -1,0 +1,14 @@
+{% extends "emails/base.html" %}
+
+{% block content %}
+<h2>RFQ Invitation</h2>
+<p>Dear {{ vendor_name }},</p>
+<p>You have been invited to submit a quotation for the following Request for Quotation:</p>
+<ul>
+    <li><strong>RFQ Number:</strong> {{ rfq_number }}</li>
+    <li><strong>Title:</strong> {{ rfq_title }}</li>
+    <li><strong>Closing Date:</strong> {{ closing_date }}</li>
+</ul>
+<p>Please log in to the <a href="{{ portal_url }}">CarSyncro Vendor Portal</a> to view the details and submit your quotation.</p>
+<p>Best regards,<br>CarSyncro Procurement Team</p>
+{% endblock %}

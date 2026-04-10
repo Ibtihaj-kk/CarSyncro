@@ -1,0 +1,217 @@
+{% extends 'vendors/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}Transaction #{{ transaction.id }} | Business | CarSyncro{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div class="flex items-center gap-4">
+        <a href="{% url 'business_partners:vendor_finance_dashboard' %}" 
+           class="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-gray-500 hover:text-black hover:border-black transition-all shadow-sm">
+            <i class="fas fa-arrow-left"></i>
+        </a>
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Transaction Details</h1>
+            <p class="text-sm text-gray-500">Reference: #{{ transaction.id }}</p>
+        </div>
+    </div>
+    <div class="flex gap-3">
+        <button onclick="window.print()" class="bg-white text-gray-700 border border-gray-200 px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-gray-50 shadow-sm flex items-center transition">
+            <i class="fas fa-print mr-2"></i> Print Receipt
+        </button>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Main Transaction Info -->
+    <div class="lg:col-span-2 space-y-8">
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center bg-gray-50/50">
+                <h3 class="text-lg font-bold text-gray-900">Transaction Information</h3>
+                {% if transaction.status == 'completed' %}
+                    <span class="px-3 py-1 bg-green-100 text-green-700 rounded-lg text-xs font-bold uppercase tracking-wider">Completed</span>
+                {% elif transaction.status == 'pending' %}
+                    <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-bold uppercase tracking-wider">Pending</span>
+                {% else %}
+                    <span class="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg text-xs font-bold uppercase tracking-wider">{{ transaction.status }}</span>
+                {% endif %}
+            </div>
+            
+            <div class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-6">
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Transaction ID</label>
+                            <p class="text-sm font-bold text-gray-900">#{{ transaction.id }}</p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Transaction Type</label>
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-black"></span>
+                                <p class="text-sm font-bold text-gray-900">{{ transaction.get_transaction_type_display }}</p>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Date & Time</label>
+                            <p class="text-sm font-medium text-gray-600">{{ transaction.created_at|date:"F d, Y" }} <span class="text-gray-400 mx-1">•</span> {{ transaction.created_at|date:"H:i:s" }}</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-4 text-center">Amount Summary</label>
+                        
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs text-gray-500 font-bold uppercase">Net Settlement</span>
+                                <span class="text-xl font-extrabold {% if transaction.destination_wallet == wallet %}text-green-600{% else %}text-red-600{% endif %}">
+                                    {% if transaction.destination_wallet == wallet %}+{% else %}-{% endif %} {% vendor_currency_value transaction.amount_display from_currency=transaction.currency %}
+                                </span>
+                            </div>
+                            
+                            <div class="h-px bg-gray-200 w-full my-2"></div>
+                            
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs text-gray-500">Transaction Value (Base)</span>
+                                <span class="text-sm font-bold text-gray-900">{% vendor_currency_value transaction.amount_base from_currency="USD" %}</span>
+                            </div>
+                            
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs text-gray-500">Local Currency</span>
+                                <span class="text-sm font-bold text-gray-900">{{ transaction.amount_display }} {{ transaction.currency }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Consolidated Order Breakdown if exists -->
+        {% if consolidated_data %}
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-gray-200 bg-gray-50/50">
+                <h3 class="text-lg font-bold text-gray-900">Order Financial Breakdown</h3>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                    <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Order Amount</label>
+                        <p class="text-sm font-bold text-gray-900">{% vendor_currency_value consolidated_data.order_amount from_currency="USD" %}</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Tax</label>
+                        <p class="text-sm font-bold text-gray-900">
+                            {% if consolidated_data.tax > 0 %}
+                                {% vendor_currency_value consolidated_data.tax from_currency="USD" %}
+                            {% else %}
+                                0.00
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Commission</label>
+                        <p class="text-sm font-bold text-gray-600">{% vendor_currency_value consolidated_data.commission from_currency="USD" %}</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Settled Amount</label>
+                        <p class="text-sm font-bold text-gray-900">{% vendor_currency_value consolidated_data.amount_settled from_currency="USD" %}</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-black border border-black lg:col-span-1 col-span-2">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Order Reference</label>
+                        <p class="text-sm font-bold text-white">{{ consolidated_data.order_number }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Metadata Section if exists -->
+        {% if transaction.metadata %}
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-gray-200 bg-gray-50/50">
+                <h3 class="text-lg font-bold text-gray-900">Additional Metadata</h3>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {% for key, value in transaction.metadata.items %}
+                    <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">{{ key|title }}</label>
+                        <p class="text-sm font-bold text-gray-900">{{ value }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Reference Sidebar -->
+    <div class="space-y-8">
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-gray-200 bg-gray-50/50">
+                <h3 class="text-lg font-bold text-gray-900">Reference Details</h3>
+            </div>
+            <div class="p-6">
+                <div class="flex items-start gap-4 mb-8">
+                    <div class="w-12 h-12 rounded-2xl bg-black flex items-center justify-center text-white flex-shrink-0 shadow-lg">
+                        <i class="fas fa-link text-lg"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-gray-900 uppercase tracking-tight">Linked Entity</h4>
+                        <p class="text-xs text-gray-500 mt-1">This transaction is linked to a {{ transaction.reference_content_type.model }} record.</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-gray-50 border border-gray-100 mb-6">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{{ transaction.reference_content_type.model|title }} ID</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-extrabold text-gray-900">#{{ transaction.reference_id }}</span>
+                        {% if linked_order_id %}
+                            <a href="{% url 'business_partners:vendor_order_detail' linked_order_id %}" class="text-[10px] px-2 py-0.5 bg-black text-white rounded font-bold uppercase hover:bg-gray-800 transition">View Order</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <p class="text-[11px] text-gray-500 leading-relaxed italic">
+                        <i class="fas fa-info-circle mr-1"></i> 
+                        Immutable record from the financial ledger. This data cannot be modified and serves as the official transaction record.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-black rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group">
+            <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform duration-500">
+                <i class="fas fa-shield-alt text-6xl"></i>
+            </div>
+            <h4 class="text-sm font-bold mb-2">Need Assistance?</h4>
+            <p class="text-xs text-gray-400 mb-4 leading-relaxed">If you notice any discrepancies in this transaction, please contact our finance support team immediately.</p>
+            <a href="#" class="inline-flex items-center text-xs font-bold hover:underline">
+                Contact Support <i class="fas fa-arrow-right ml-2"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    @media print {
+        .no-print, nav, #sidebar, .flex.items-center.justify-between, .bg-black.rounded-2xl {
+            display: none !important;
+        }
+        body {
+            background: white !important;
+            padding: 0 !important;
+        }
+        .bg-white {
+            border: none !important;
+            box-shadow: none !important;
+        }
+        .lg\:col-span-2, .lg\:grid-cols-3 {
+            grid-column: span 3 / span 3 !important;
+        }
+    }
+</style>
+{% endblock %}

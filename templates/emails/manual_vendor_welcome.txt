@@ -1,0 +1,14 @@
+Welcome to CarSyncro
+
+Hello {{ vendor_name }},
+
+We are pleased to inform you that you have been added as a vendor in our system by {{ created_by_name }}.
+
+A Purchase Order (Ref: {{ po_number }}) has been generated for you.
+
+Join Our Platform:
+To manage your orders, invoices, and view real-time status updates, we invite you to register on our vendor portal.
+
+Register Now: {{ portal_url }}
+
+© {% now "Y" %} CarSyncro. All rights reserved.

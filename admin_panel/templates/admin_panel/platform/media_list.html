@@ -1,0 +1,98 @@
+{% extends "admin_panel/base.html" %}
+
+{% block title %}Media Library | CarSyncro Admin{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Media Library</h1>
+        <p class="text-gray-500 mt-1">Manage uploaded media and track references.</p>
+    </div>
+    <div class="flex gap-3">
+        <a href="{% url 'admin_panel:media_cleanup' %}" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-colors inline-flex items-center gap-2">
+            <i class="fas fa-broom"></i> Cleanup Orphaned
+        </a>
+    </div>
+</div>
+
+{% if messages %}
+<div class="mb-6">
+    {% for message in messages %}
+    <div class="p-4 rounded-xl {% if message.tags == 'success' %}bg-green-50 text-green-700 border border-green-100{% elif message.tags == 'error' %}bg-red-50 text-red-700 border border-red-100{% else %}bg-blue-50 text-blue-700 border border-blue-100{% endif %}">
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-50 border-b border-gray-100">
+                    <th class="p-4 font-semibold text-gray-600 text-sm">Preview</th>
+                    <th class="p-4 font-semibold text-gray-600 text-sm">File Path</th>
+                    <th class="p-4 font-semibold text-gray-600 text-sm">Type</th>
+                    <th class="p-4 font-semibold text-gray-600 text-sm">Size</th>
+                    <th class="p-4 font-semibold text-gray-600 text-sm">References</th>
+                    <th class="p-4 font-semibold text-gray-600 text-sm">Status</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for media in media_files %}
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="p-4 w-20">
+                        {% if media.file_type == 'image' %}
+                        <div class="w-12 h-12 rounded-lg border border-gray-200 overflow-hidden bg-gray-100 flex items-center justify-center">
+                            <img src="{{ media.file.url }}" alt="Preview" class="max-w-full max-h-full object-cover">
+                        </div>
+                        {% else %}
+                        <div class="w-12 h-12 rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center text-gray-400">
+                            <i class="fas fa-file-alt text-xl"></i>
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="p-4">
+                        <div class="font-medium text-gray-900 break-all">{{ media.file_path }}</div>
+                        <div class="text-xs text-gray-500 mt-1">Last used: {{ media.last_used|date:"M d, Y H:i" }}</div>
+                    </td>
+                    <td class="p-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 capitalize">
+                            {{ media.file_type }}
+                        </span>
+                    </td>
+                    <td class="p-4 text-sm text-gray-600">
+                        {{ media.file_size|filesizeformat }}
+                    </td>
+                    <td class="p-4">
+                        <div class="inline-flex items-center justify-center w-8 h-8 rounded-full {% if media.reference_count > 0 %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %} font-bold text-sm">
+                            {{ media.reference_count }}
+                        </div>
+                    </td>
+                    <td class="p-4">
+                        {% if media.reference_count == 0 %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                Orphaned
+                            </span>
+                            {% if media.orphaned_since %}
+                            <div class="text-xs text-gray-500 mt-1">Since: {{ media.orphaned_since|date:"M d, Y" }}</div>
+                            {% endif %}
+                        {% else %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                Active
+                            </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="p-8 text-center text-gray-500">
+                        No media files found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

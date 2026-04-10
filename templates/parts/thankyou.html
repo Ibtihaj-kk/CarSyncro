@@ -1,0 +1,579 @@
+{% load static %}
+{% load vendor_currency %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmed | CarSyncro</title>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon-cs.png' %}">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet" />
+
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <link rel="stylesheet" href="{% static 'css/navbar.css' %}" />
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --primary-color: #000000;
+            --text-main: #111111;
+            --text-light: #666666;
+            --bg-grey: #f8f9fa;
+            --border-color: #e5e5e5;
+        }
+
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: white;
+            color: var(--text-main);
+        }
+
+        /* --- THANK YOU PAGE STYLES --- */
+        .success-container {
+            max-width: 1000px;
+            margin: 60px auto;
+            padding: 0 20px;
+        }
+
+        /* Success Banner */
+        .success-banner {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .check-icon-circle {
+            width: 80px;
+            height: 80px;
+            background: black;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin: 0 auto 25px auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .order-title {
+            font-size: 36px;
+            font-weight: 900;
+            margin-bottom: 15px;
+            letter-spacing: -1px;
+        }
+
+        .order-subtitle {
+            font-size: 16px;
+            color: #666;
+            max-width: 500px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        .order-id-badge {
+            background: #f4f4f4;
+            color: #333;
+            padding: 5px 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-weight: 700;
+            margin-left: 5px;
+        }
+
+        /* Order Details Grid */
+        .order-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 50px;
+            align-items: start;
+        }
+
+        .info-card {
+            background: white;
+            border: 1px solid #f0f0f0;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.03);
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            letter-spacing: 0.5px;
+        }
+
+        /* Item Row */
+        .order-item {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #f9f9f9;
+        }
+
+        .order-item:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+            margin-bottom: 0;
+        }
+
+        .item-img {
+            width: 70px;
+            height: 70px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            object-fit: cover;
+            border: 1px solid #eee;
+        }
+
+        .item-info h4 {
+            font-size: 15px;
+            font-weight: 700;
+            margin: 0 0 5px 0;
+        }
+
+        .item-meta {
+            font-size: 13px;
+            color: #888;
+        }
+
+        .item-price {
+            margin-left: auto;
+            font-weight: 800;
+            font-size: 15px;
+        }
+
+        /* Right Column Info */
+        .detail-group {
+            margin-bottom: 25px;
+        }
+
+        .detail-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #999;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #111;
+            line-height: 1.6;
+        }
+
+        .btn-track {
+            display: block;
+            width: 100%;
+            text-align: center;
+            background: black;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn-track:hover {
+            background: #333;
+            transform: translateY(-2px);
+            color: white;
+        }
+
+        .btn-shopping {
+            display: block;
+            width: 100%;
+            text-align: center;
+            background: white;
+            color: black;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 700;
+            text-transform: uppercase;
+            text-decoration: none;
+            margin-top: 15px;
+            transition: all 0.2s;
+        }
+
+        .btn-shopping:hover {
+            border-color: black;
+            background: #f9f9f9;
+            color: black;
+        }
+
+        /* Animation */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 992px) {
+            .order-grid {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+        }
+
+
+
+        /* --- MODAL --- */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-card {
+            background: white;
+            padding: 40px;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        .signup-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            transition: 0.2s;
+        }
+
+        .signup-option:hover {
+            border-color: black;
+            background: #f9f9f9;
+        }
+    </style>
+</head>
+
+<body>
+
+    <button class="mobile-menu-toggle" id="mobileMenuToggle"><span></span><span></span><span></span></button>
+    <div class="navbar-top-header">
+        <div class="navbar-logo">
+            <a href="{% url 'home' %}">
+                <img src="{% static 'images/car-syncro.png' %}" alt="CarSyncro Logo" />
+            </a>
+        </div>
+        <!-- Currency Dropdown - Moved left after logo -->
+        <div class="navbar-currency-selector" style="display: flex; align-items: center; margin-left: 30px; margin-right: auto;">
+            <span class="deliver-to-label" style="font-size: 12px; color: #666; margin-right: 8px;">Deliver To</span>
+            <form method="get" action="{% url 'parts:set_country_currency' %}" style="display:flex; align-items:center; gap:6px;">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <select name="currency" onchange="this.form.submit()" style="border:1px solid #ddd; border-radius:6px; padding:4px 8px 4px 30px; font-size:12px; background:#fff; background-position: 8px center; background-repeat: no-repeat; background-size: 16px;">
+                    <option value="" data-flag="">Currency</option>
+                    {% for currency in available_currencies %}
+                    <option value="{{ currency.code }}" 
+                            {% if current_currency and current_currency.code == currency.code %}selected{% endif %}
+                            data-flag="/static/flags/{{ currency.code|lower }}.svg">
+                        {{ currency.code }} - {{ currency.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+        
+        <div class="navbar-right-info">
+            <span class="navbar-phone-info">
+                <i class="fa-solid fa-phone"></i>
+                <span class="navbar-phone-number">+92-333-3610109</span>
+            </span>
+            <span class="navbar-divider">|</span>
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'parts:cart_view' %}" class="navbar-cart position-relative">
+                {% else %}
+                <a href="{% url 'users:register_page' %}?next={% url 'parts:cart_view' %}&msg=Please login to view your cart"
+                    class="navbar-cart position-relative">
+                    {% endif %}
+                    <ion-icon name="cart"></ion-icon>
+                    <span id="cart-badge"
+                        class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle"
+                        style="font-size: 0.6rem; padding: 0.3em 0.6em;">
+                        {{ cart_count|default:0 }}
+                    </span>
+                </a>
+
+                <!-- Toast Container for HTMX messages -->
+                <div id="messages-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1050"></div>
+
+                <div class="navbar-user-profile-dropdown">
+                    <div class="navbar-profile-trigger">
+                        <div class="navbar-profile-icon">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <i class="fa-solid fa-chevron-down navbar-dropdown-arrow"></i>
+                    </div>
+                    <div class="navbar-dropdown-menu">
+                        {% if user.is_authenticated %}
+                        {% if user.is_admin or user.is_staff_member %}
+                        <a href="{% url 'admin_panel:dashboard' %}" class="navbar-dropdown-link">Admin Dashboard</a>
+                        <span class="navbar-dropdown-divider">|</span>
+                        <a href="{% url 'admin_panel:settings' %}" class="navbar-dropdown-link">Settings</a>
+                        {% elif user.vendor_profiles.exists or user.is_seller or user_has_vendor_access %}
+                        <a href="{% url 'business_partners:vendor_dashboard' %}"
+                            class="navbar-dropdown-link">Vendor Dashboard</a>
+                        <span class="navbar-dropdown-divider">|</span>
+                        <a href="{% url 'business_partners:vendor_profile' %}" class="navbar-dropdown-link">My Profile</a>
+                        {% else %}
+                        <a href="{% url 'users:user-dashboard' %}" class="navbar-dropdown-link">User Dashboard</a>
+                        <span class="navbar-dropdown-divider">|</span>
+                        <a href="{% url 'users:user-profile' %}" class="navbar-dropdown-link">My Profile</a>
+                        {% endif %}
+                        <span class="navbar-dropdown-divider">|</span>
+                        <a href="{% url 'users:logout' %}" class="navbar-dropdown-link">Logout</a>
+                        {% else %}
+                        <a href="{% url 'login' %}" class="navbar-dropdown-link">Login</a>
+                        <span class="navbar-dropdown-divider">|</span>
+                        <a href="#" class="navbar-dropdown-link" onclick="openSignupModal(); return false;">Signup</a>
+                        {% endif %}
+                    </div>
+                </div>
+        </div>
+    </div>
+
+    <div class="success-container">
+
+        <div class="success-banner">
+            <div class="check-icon-circle">
+                <i class="fas fa-check"></i>
+            </div>
+            <h1 class="order-title">Thank You, {{ order.customer.first_name|default:order.guest_name|default:"Guest" }}!
+            </h1>
+            <p class="order-subtitle">
+                Your order <span class="order-id-badge">#{{ order.order_number }}</span> has been placed successfully.
+                <br>
+                We have sent a confirmation email to <strong>{{ email }}</strong>.
+            </p>
+        </div>
+
+        <div class="order-grid">
+
+            <div class="info-card">
+                <h3 class="card-title">Order Details</h3>
+
+                {% for item_data in enhanced_order_items %}
+                <div class="order-item">
+                    {% if item_data.item.part.image %}
+                    <img src="{{ item_data.item.part.image.url }}" class="item-img" alt="{{ item_data.item.part.name }}"
+                        onerror="this.onerror=null;this.src='https://via.placeholder.com/70';">
+                    {% else %}
+                    <img src="https://via.placeholder.com/70" class="item-img" alt="{{ item_data.item.part.name }}">
+                    {% endif %}
+                    <div class="item-info">
+                        <h4>{{ item_data.item.part.name }}</h4>
+                        <div class="item-meta">Make: {{ item_data.item.part.brand.name }} | Qty: {{ item_data.item.quantity }}</div>
+                    </div>
+                    <div class="item-price" style="text-align: right;">
+                        <div>{% vendor_currency item_data.line_subtotal_usd %}</div>
+                        {% if item_data.tax_amount > 0 %}
+                        <div style="font-size: 11px; color: #666; font-weight: normal;">+ {% vendor_currency item_data.tax_amount %} Tax ({{ item_data.tax_rate_display }})</div>
+                        {% else %}
+                        <div style="font-size: 11px; color: #666; font-weight: normal;">Tax: {{ item_data.tax_rate_display }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+
+                <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #000;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <span style="font-weight: 600; font-size: 14px; color: #666;">Tax (VAT)</span>
+                        <span style="font-weight: 600; font-size: 14px;">{% vendor_currency order.tax_amount %}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight: 700; font-size: 16px;">Total Amount</span>
+                        <span style="font-weight: 900; font-size: 24px;">{% vendor_currency total %}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="info-card mb-4">
+                    <h3 class="card-title">Shipping & Payment</h3>
+
+                    <div class="detail-group">
+                        <div class="detail-label">Shipping Address</div>
+                        <div class="detail-value">
+                            {{ order.shipping_info.contact_name }}<br>
+                            {{ order.shipping_info.address }}<br>
+                            {{ order.shipping_info.city.name_en|default:order.shipping_info.city }}
+                        </div>
+                    </div>
+
+                    <div class="detail-group">
+                        <div class="detail-label">Payment Method</div>
+                        <div class="detail-value">
+                            <i class="fab fa-cc-visa mr-1"></i> {{ order.get_payment_method_display }}
+                        </div>
+                    </div>
+
+                    <div class="detail-group">
+                        <div class="detail-label">Estimated Delivery</div>
+                        <div class="detail-value" style="color: #1b5e20;">
+                            {{ order.shipping_info.estimated_delivery_date|default:"3-5 Business Days" }}
+                        </div>
+                    </div>
+                </div>
+
+                {% if user.is_authenticated %}
+                <a href="{% url 'parts:order_detail' order.id %}" class="btn-track">Track My Order</a>
+                {% endif %}
+                <a href="{% url 'parts:part_list' %}" class="btn-shopping">Continue Shopping</a>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div id="signupModal" class="modal-overlay">
+        <div class="modal-card">
+            <button class="modal-close" onclick="closeSignupModal()"><i class="fas fa-times"></i></button>
+            <div style="text-align:center; margin-bottom:30px;">
+                <h2 style="font-size:24px; font-weight:800; margin-bottom:5px;">Join CarSyncro</h2>
+                <p style="color:#666;">Select your account type</p>
+            </div>
+
+            <a href="user_registration.html" class="signup-option" style="color:black; text-decoration:none;">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div
+                        style="background:#f3f4f6; width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:8px;">
+                        <i class="fas fa-user"></i></div>
+                    <span style="font-weight:700;">Individual</span>
+                </div>
+                <i class="fas fa-arrow-right"></i>
+            </a>
+
+            <a href="vendor_registration.html" class="signup-option"
+                style="background:black; color:white; border-color:black; text-decoration:none;">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div
+                        style="background:#333; width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:8px;">
+                        <i class="fas fa-briefcase"></i></div>
+                    <span style="font-weight:700;">Business</span>
+                </div>
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="social-section">
+            <div class="social-container">
+                <div class="social-icons">
+                    <a href="#" class="social-icon facebook"><svg viewBox="0 0 24 24">
+                            <path
+                                d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                        </svg> FACEBOOK</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-content">
+            <div class="footer-grid">
+                <div class="footer-column company-info">
+                    <p>We deliver all the tools you need to create a powerful auto parts e-commerce store built for
+                        showcasing, selling, and managing automotive components.</p>
+                    <ul class="contact-info">
+                        <li>220E Front St, Burlington NC 27215</li>
+                        <li>+92-333-3610109</li>
+                        <li>support@carsyncro.com</li>
+                    </ul>
+                </div>
+
+                <div class="footer-column useful-links">
+                    <h3>USEFUL LINKS</h3>
+                    <ul>
+                        <li><a href="#">Engine Oil & Filters</a></li>
+                        <li><a href="#">Brake Pads & Rotors</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-column newsletter">
+                    <h3>SUBSCRIBE OUR NEWSLETTER</h3>
+                    <p>Keep up on our always evolving products. Enter your e-mail.</p>
+                    <form class="newsletter-form">
+                        <input type="email" placeholder="Enter Your Email" class="newsletter-input" required />
+                        <button type="submit" class="newsletter-btn">SUBSCRIBE</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <div class="footer-bottom-content">
+                <div class="copyright">© Powered by Corporate Dock LLC-2025 All rights Reserved</div>
+                <div class="footer-links">
+                    <a href="#">Privacy Policy</a>
+                    <a href="#">Terms of Service</a>
+                    <a href="#">Contact</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{% static 'js/navbar.js' %}"></script>
+    <script src="{% static 'js/parts.js' %}"></script>
+    <script>
+        // Modal Logic
+        function openSignupModal() {
+            document.getElementById('signupModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeSignupModal() {
+            document.getElementById('signupModal').classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+        document.getElementById('signupModal').addEventListener('click', function (e) {
+            if (e.target === this) closeSignupModal();
+        });
+    </script>
+</body>
+
+</html>

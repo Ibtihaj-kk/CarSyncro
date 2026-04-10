@@ -1,0 +1,105 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-black tracking-tight">My Purchase Orders</h1>
+            <p class="text-sm text-gray-500 mt-1">Track procurement status: Awarded → Acknowledged → Received → Invoiced → Paid</p>
+        </div>
+        <a href="{% url 'procurement:vendor_invoice_list' %}" class="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors">
+            <i class="fas fa-file-invoice mr-2"></i> View All Invoices
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">PO Number</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Procurement Stage</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for po in orders %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ po.po_number }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ po.created_at|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ po.currency }} {{ po.total_amount|intcomma }}
+                        </td>
+                        <td class="px-6 py-4">
+                            <!-- Workflow Progress Bar -->
+                            <div class="flex items-center justify-center">
+                                {% with step=0 %}
+                                    {% if po.status == 'issued' %}{% with step=1 %}{% endwith %}
+                                    {% elif po.status == 'acknowledged' %}{% with step=2 %}{% endwith %}
+                                    {% elif po.status == 'partially_received' %}{% with step=3 %}{% endwith %}
+                                    {% elif po.status == 'completed' %}{% with step=4 %}{% endwith %}
+                                    {% endif %}
+                                    
+                                    <div class="flex items-center space-x-1">
+                                        <!-- Step 1: Awarded -->
+                                        <div class="flex flex-col items-center group relative">
+                                            <div class="w-3 h-3 rounded-full {% if po.status != 'draft' and po.status != 'cancelled' %}bg-green-500{% else %}bg-gray-300{% endif %}" title="Awarded"></div>
+                                        </div>
+                                        <div class="w-4 h-0.5 {% if po.status != 'draft' and po.status != 'issued' and po.status != 'cancelled' %}bg-green-500{% else %}bg-gray-200{% endif %}"></div>
+                                        
+                                        <!-- Step 2: Acknowledged -->
+                                        <div class="flex flex-col items-center group relative">
+                                            <div class="w-3 h-3 rounded-full {% if po.status == 'acknowledged' or po.status == 'partially_received' or po.status == 'completed' %}bg-green-500{% else %}bg-gray-300{% endif %}" title="Acknowledged"></div>
+                                        </div>
+                                        <div class="w-4 h-0.5 {% if po.status == 'partially_received' or po.status == 'completed' %}bg-green-500{% else %}bg-gray-200{% endif %}"></div>
+                                        
+                                        <!-- Step 3: Received -->
+                                        <div class="flex flex-col items-center group relative">
+                                            <div class="w-3 h-3 rounded-full {% if po.status == 'partially_received' or po.status == 'completed' %}bg-green-500{% else %}bg-gray-300{% endif %}" title="Received"></div>
+                                        </div>
+                                        <div class="w-4 h-0.5 {% if po.invoices.exists %}bg-green-500{% else %}bg-gray-200{% endif %}"></div>
+                                        
+                                        <!-- Step 4: Invoiced -->
+                                        <div class="flex flex-col items-center group relative">
+                                            <div class="w-3 h-3 rounded-full {% if po.invoices.exists %}bg-green-500{% else %}bg-gray-300{% endif %}" title="Invoiced"></div>
+                                        </div>
+                                    </div>
+                                    
+                                    <span class="ml-3 text-xs font-medium text-gray-600">
+                                        {% if po.status == 'issued' %}Awarded
+                                        {% elif po.status == 'acknowledged' %}Acknowledged
+                                        {% elif po.status == 'partially_received' %}Partially Received
+                                        {% elif po.status == 'completed' %}Completed
+                                        {% elif po.status == 'cancelled' %}Cancelled
+                                        {% else %}{{ po.get_status_display }}{% endif %}
+                                    </span>
+                                {% endwith %}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{% url 'procurement:vendor_po_detail' po.pk %}" 
+                               class="bg-black hover:bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md transition-colors">
+                                Manage
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                            No purchase orders found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

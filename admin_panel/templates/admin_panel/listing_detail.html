@@ -1,0 +1,67 @@
+{% extends 'admin_panel/base.html' %}
+{% load vendor_currency %}
+
+{% block title %}Listing Detail | CarSyncro{% endblock %}
+{% block header_title %}Listing Detail{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-extrabold text-gray-900">{{ listing.title }}</h1>
+        <p class="text-sm text-gray-500">Listing ID #{{ listing.id }}</p>
+    </div>
+    <a href="{% url 'admin_panel:listings_management' %}" class="px-4 py-2.5 border border-gray-300 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 transition">Back to Listings</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Customer</p><p class="text-sm font-bold text-gray-900 mt-1">{{ listing.user.get_full_name|default:listing.user.email }}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Email</p><p class="text-sm text-gray-900 mt-1">{{ listing.user.email }}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Vehicle</p><p class="text-sm font-bold text-gray-900 mt-1">{% if listing.make %}{{ listing.make.name }} {% endif %}{% if listing.model %}{{ listing.model.name }}{% endif %}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Year</p><p class="text-sm text-gray-900 mt-1">{{ listing.year|default:"--" }}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">VIN</p><p class="text-sm font-mono text-gray-900 mt-1">{{ listing.vin|default:"--" }}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Price</p><p class="text-sm font-bold text-gray-900 mt-1">{% vendor_currency listing.price|default:0 %}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Status</p><p class="text-sm font-bold text-gray-900 mt-1">{{ listing.get_status_display|default:listing.status }}</p></div>
+            <div><p class="text-xs font-bold text-gray-400 uppercase">Posted At</p><p class="text-sm text-gray-900 mt-1">{{ listing.created_at|date:"M d, Y H:i" }}</p></div>
+            <div class="md:col-span-2"><p class="text-xs font-bold text-gray-400 uppercase">Description</p><p class="text-sm text-gray-700 mt-1">{{ listing.description|default:"--" }}</p></div>
+        </div>
+
+        <div class="mt-6 pt-6 border-t border-gray-200">
+            <h3 class="text-sm font-bold text-gray-900 uppercase mb-3">Media</h3>
+            <p class="text-sm text-gray-600">Images: {{ images|length }} | Videos: {{ videos|length }}</p>
+        </div>
+    </div>
+
+    <div class="space-y-6">
+        <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+            <h3 class="text-sm font-bold text-gray-900 uppercase mb-4">Update Status</h3>
+            <form method="post" action="{% url 'admin_panel:update_listing_status' listing.id %}" class="space-y-3">
+                {% csrf_token %}
+                <select name="status" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black/10 focus:border-black">
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if listing.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <textarea name="reason" rows="3" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-black/10 focus:border-black" placeholder="Reason"></textarea>
+                <button type="submit" class="w-full px-4 py-2.5 bg-black text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition">Update Status</button>
+            </form>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+            <h3 class="text-sm font-bold text-gray-900 uppercase mb-4">Status History</h3>
+            <div class="space-y-3 max-h-72 overflow-y-auto">
+                {% for log in status_logs %}
+                <div class="border border-gray-200 rounded-lg p-3">
+                    <p class="text-xs text-gray-500">{{ log.timestamp|date:"M d, Y H:i" }}</p>
+                    <p class="text-sm font-bold text-gray-900">{{ log.old_status|default:"--" }} → {{ log.new_status }}</p>
+                    <p class="text-xs text-gray-600 mt-1">{{ log.reason|default:"No reason" }}</p>
+                </div>
+                {% empty %}
+                <p class="text-sm text-gray-500">No status logs yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

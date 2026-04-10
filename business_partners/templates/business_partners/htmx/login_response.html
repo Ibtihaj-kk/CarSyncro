@@ -1,0 +1,50 @@
+{% if success %}
+    {% if redirect_url %}
+        <!-- Meta refresh for immediate redirect -->
+        <meta http-equiv="refresh" content="1;url={{ redirect_url }}">
+    {% endif %}
+    <div class="bg-green-50 border border-green-200 rounded-md p-4">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <svg class="h-5 w-5 text-green-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+            </div>
+            <div class="ml-3">
+                <h3 class="text-sm font-medium text-green-800">Success!</h3>
+                <div class="mt-2 text-sm text-green-700">
+                    <p>{{ message }}</p>
+                    {% if redirect_url %}
+                        <p class="mt-1 text-xs">Redirecting to dashboard...</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% if redirect_url %}
+        <script>
+            // Redirect after successful login - increased delay for proper session persistence
+            setTimeout(function() {
+                window.location.href = '{{ redirect_url }}';
+            }, 1500);  // Increased to 1500ms for better session handling
+        </script>
+    {% endif %}
+{% else %}
+    <div class="p-2">
+            <div class="">
+                <!-- <h3 class="text-sm font-medium text-red-800">Login Failed</h3> -->
+                <div class="text-sm text-red-700">
+                    <!-- <p>{{ message }}</p> -->
+                    {% if errors %}
+                        <ul class="list-disc">
+                            {% for field, error in errors.items %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}

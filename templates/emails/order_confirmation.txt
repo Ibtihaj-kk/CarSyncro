@@ -1,0 +1,37 @@
+Order Confirmation - #{{ order.order_number }}
+
+Hi {{ customer_name }},
+
+Thank you for your order! We've received it and are working on it.
+
+Order Details:
+Order Number: #{{ order.order_number }}
+Date: {{ order.created_at|date:"F j, Y" }}
+Status: {{ order.get_status_display }}
+Payment Method: {{ order.get_payment_method_display }}
+
+Shipping Address:
+{{ order.shipping_info.contact_name }}
+{{ order.shipping_info.address }}
+{% if order.shipping_info.city_area %}{{ order.shipping_info.city_area.name }}, {% endif %}{{ order.shipping_info.city.name }}
+{{ order.shipping_info.mobile_number }}
+
+Items:
+{% for item in order_items %}
+- {{ item.part.name }} ({{ item.part.brand.name }})
+  Qty: {{ item.quantity }} | Price: {{ item.price }} | Total: {{ item.item_total }}
+{% endfor %}
+
+-------------------------------------------
+Subtotal: {{ order.gross_price_val }}
+Shipping: {{ order.shipping_cost }}
+Tax: {{ order.tax_amount }}
+{% if order.discount_amount_val > 0 %}
+Discount: -{{ order.discount_amount_val }}
+{% endif %}
+Grand Total: {{ order.total_price }}
+-------------------------------------------
+
+If you have any questions, please contact our support team.
+
+CarSyncro Team

@@ -1,0 +1,466 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}My Dashboard | CarSyncro{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon-cs.png' %}">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+    {% block css_dependencies %}
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <link rel="stylesheet" href="{% static 'css/navbar.css' %}" />
+    {% endblock %}
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --primary-black: #0f0f0f;
+            --secondary-grey: #f4f5f7;
+            --text-main: #1a1a1a;
+            --text-muted: #888888;
+            --border-subtle: #eaeaea;
+            --card-shadow: 0 4px 24px rgba(0,0,0,0.04);
+            --sidebar-width: 280px;
+            --sidebar-collapsed-width: 80px;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f9fafb;
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: white;
+            border-right: 1px solid var(--border-subtle);
+            position: fixed;
+            top: 0; bottom: 0; left: 0;
+            display: flex; flex-direction: column;
+            z-index: 1000;
+            padding: 20px;
+            transition: width 0.3s ease, transform 0.3s ease;
+            overflow-x: hidden; /* Hide text when shrinking */
+        }
+
+        .sidebar-brand {
+            height: 60px;
+            display: flex; align-items: center;
+            padding-left: 10px;
+            margin-bottom: 30px;
+            white-space: nowrap; /* Prevent logo text wrap */
+        }
+        .sidebar-brand img { height: 32px; max-width: 200px; object-fit: contain; transition: opacity 0.3s; }
+
+        .nav-section { margin-bottom: 25px; white-space: nowrap; }
+        .nav-title {
+            font-size: 11px; font-weight: 800; text-transform: uppercase; color: #aaa;
+            letter-spacing: 0.8px; margin-bottom: 10px; padding-left: 15px;
+            transition: opacity 0.2s;
+        }
+
+        .nav-link {
+            display: flex; align-items: center;
+            padding: 12px 15px;
+            margin-bottom: 5px;
+            color: #555; text-decoration: none;
+            font-weight: 600; font-size: 14px;
+            border-radius: 12px;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+        .nav-link i { 
+            min-width: 24px; /* Fixed width for icon */
+            font-size: 18px; 
+            margin-right: 15px; 
+            color: #999; 
+            transition: color 0.2s; 
+            text-align: center;
+        }
+        
+        .nav-link:hover { background-color: var(--secondary-grey); color: black; }
+        .nav-link:hover i { color: black; }
+
+        .nav-link.active {
+            background-color: var(--primary-black);
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .nav-link.active i { color: white; }
+
+        /* Badge styling */
+        .nav-badge {
+            margin-left: auto;
+            background: black; color: white;
+            font-size: 10px; padding: 2px 6px; border-radius: 6px;
+            transition: opacity 0.2s;
+        }
+
+        .user-mini {
+            margin-top: auto;
+            padding: 15px;
+            background: var(--secondary-grey);
+            border-radius: 16px;
+            display: flex; align-items: center; gap: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+        .user-avatar {
+            min-width: 40px; height: 40px; background: black; color: white;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: 700;
+        }
+
+        /* --- SIDEBAR COLLAPSED STATE (Desktop) --- */
+        .sidebar.collapsed {
+            width: var(--sidebar-collapsed-width);
+            padding: 20px 10px; /* Reduce padding */
+        }
+        .sidebar.collapsed .sidebar-brand img { opacity: 0; width: 0; } /* Hide Logo */
+        .sidebar.collapsed .nav-title { opacity: 0; height: 0; margin: 0; } /* Hide Section Titles */
+        .sidebar.collapsed .nav-link span, 
+        .sidebar.collapsed .nav-badge,
+        .sidebar.collapsed .user-details,
+        .sidebar.collapsed .logout-icon {
+            opacity: 0; display: none; /* Hide Text */
+        }
+        .sidebar.collapsed .nav-link { justify-content: center; padding: 12px 0; }
+        .sidebar.collapsed .nav-link i { margin-right: 0; }
+        .sidebar.collapsed .user-mini { padding: 10px; justify-content: center; }
+
+        /* --- MAIN AREA --- */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 30px 40px;
+            width: calc(100% - var(--sidebar-width));
+            transition: all 0.3s ease;
+        }
+
+        /* Main Content Expanded State */
+        .main-content.expanded {
+            margin-left: var(--sidebar-collapsed-width);
+            width: calc(100% - var(--sidebar-collapsed-width));
+        }
+
+        /* Header */
+        .top-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 40px;
+        }
+        .page-title h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 0; }
+        .page-title p { color: #666; font-size: 14px; margin-top: 5px; }
+
+        /* Toggle Button */
+        .toggle-btn {
+            width: 40px; height: 40px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: white;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            color: #333;
+            transition: all 0.2s;
+            margin-right: 20px;
+        }
+        .toggle-btn:hover { background: #f9f9f9; color: black; }
+
+        .top-actions { display: flex; gap: 15px; }
+        .action-icon-btn {
+            width: 45px; height: 45px; border-radius: 50%; background: white;
+            border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center;
+            cursor: pointer; position: relative; transition: 0.2s; color: #333;
+        }
+        .action-icon-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .dot { position: absolute; top: 10px; right: 12px; width: 8px; height: 8px; background: black; border-radius: 50%; border: 2px solid white; }
+
+        .btn-black {
+            background: black; color: white; padding: 0 25px; height: 45px; border-radius: 30px;
+            font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 10px;
+            text-decoration: none; transition: 0.2s; border: none;
+        }
+        .btn-black:hover { background: #333; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); color: white; }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: white; padding: 15px; border-radius: 20px;
+            border: 1px solid var(--border-subtle);
+            display: flex; flex-direction: column; justify-content: space-between;
+            height: 160px; transition: 0.3s; cursor: default;
+            box-shadow: var(--card-shadow);
+            position: relative;
+        }
+        .stat-card:hover { transform: translateY(-5px); }
+        
+        .stat-header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .stat-icon {
+            width: 40px; height: 40px; background: var(--secondary-grey);
+            border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+        }
+        
+        .stat-value { font-size: 32px; font-weight: 800; margin-top: 15px; letter-spacing: -1px; }
+        .stat-label { font-size: 13px; color: #666; font-weight: 600; }
+        .stat-trend { font-size: 12px; font-weight: 700; margin-top: auto; display: flex; align-items: center; gap: 5px; }
+        
+        .stat-card.dark { background: black; color: white; border: none; }
+        .stat-card.dark .stat-icon { background: rgba(255,255,255,0.2); color: white; }
+        .stat-card.dark .stat-label { color: #aaa; }
+        .stat-card.dark .stat-trend { color: #4ade80; }
+
+        .currency-symbol-top-right {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            font-size: 18px;
+            font-weight: 800;
+            opacity: 1;
+        }
+
+        /* Content Grid */
+        .dashboard-grid {
+            display: grid; grid-template-columns: 2fr 1fr; gap: 30px;
+        }
+
+        .content-card {
+            background: white; border-radius: 24px; padding: 30px;
+            border: 1px solid var(--border-subtle);
+            box-shadow: var(--card-shadow);
+        }
+        
+        .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .card-head h3 { font-size: 18px; font-weight: 800; margin: 0; }
+        .link-muted { color: #888; font-size: 13px; font-weight: 600; text-decoration: none; }
+        .link-muted:hover { color: black; }
+
+        /* Table */
+        .table-wrapper { overflow-x: auto; }
+        .clean-table { width: 100%; border-collapse: collapse; }
+        .clean-table th {
+            text-align: left; padding: 15px 20px;
+            color: #888; font-size: 12px; font-weight: 700; text-transform: uppercase;
+            border-bottom: 1px solid #eee;
+        }
+        .clean-table td {
+            padding: 20px; border-bottom: 1px solid #f5f5f5;
+            font-size: 14px; font-weight: 600; color: #333;
+        }
+        .clean-table tr:last-child td { border-bottom: none; }
+        .clean-table tr:hover td { background: #fafafa; }
+
+        .order-id { font-family: monospace; background: #f4f4f4; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+        
+        .status { padding: 6px 12px; border-radius: 30px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+        .status.processing { background: #FFF7E6; color: #F59E0B; }
+        .status.delivered { background: #ECFDF5; color: #10B981; }
+        .status.cancelled { background: #FEF2F2; color: #EF4444; }
+
+        .address-preview {
+            background: #f9f9f9; border-radius: 16px; padding: 20px;
+            display: flex; align-items: flex-start; gap: 15px;
+        }
+        .loc-icon {
+            width: 35px; height: 35px; background: white; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        /* Mobile Overlay */
+        .sidebar-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); z-index: 999; backdrop-filter: blur(2px);
+        }
+
+        @media (max-width: 1024px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); width: var(--sidebar-width); }
+            .sidebar.mobile-active { transform: translateX(0); }
+            
+            /* Reset Desktop Collapse Styles for Mobile */
+            .sidebar.collapsed { width: var(--sidebar-width); } 
+            .sidebar.collapsed .sidebar-brand img { opacity: 1; width: auto; }
+            .sidebar.collapsed .nav-title { opacity: 1; height: auto; margin-bottom: 10px; }
+            .sidebar.collapsed .nav-link span, 
+            .sidebar.collapsed .nav-badge, 
+            .sidebar.collapsed .user-details, 
+            .sidebar.collapsed .logout-icon { opacity: 1; display: block; }
+            .sidebar.collapsed .nav-link { justify-content: flex-start; padding: 12px 15px; }
+            .sidebar.collapsed .user-mini { justify-content: flex-start; padding: 15px; }
+
+            .main-content { margin-left: 0 !important; width: 100% !important; padding: 20px; }
+            .sidebar-overlay.active { display: block; }
+            .top-bar { margin-bottom: 20px; }
+            .stats-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+  </head>
+  <body>
+
+    {% block layout %}
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <a href="{% url 'home' %}"><img src="{% static 'images/car-syncro.png' %}" alt="Logo"></a>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-title">Overview</div>
+            <a href="{% url 'users:user-dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'user-dashboard' %}active{% endif %}">
+                <i class="fas fa-th-large"></i> <span>User Dashboard</span>
+            </a>
+            <a href="{% url 'finance:user_wallet' %}" class="nav-link {% if request.resolver_match.url_name == 'user_wallet' %}active{% endif %}">
+                <i class="fas fa-wallet"></i> <span>My Wallet</span>
+            </a>
+            {% if user.is_seller %}
+            <a href="{% url 'finance:vendor_wallet' %}" class="nav-link {% if request.resolver_match.url_name == 'vendor_wallet' %}active{% endif %}">
+                <i class="fas fa-university"></i> <span>Business Wallet</span>
+            </a>
+            {% endif %}
+            
+            {% if user.is_admin %}
+                <a href="#" class="nav-link">
+                    <i class="fas fa-users"></i> <span>Users Management</span>
+                </a>
+                <a href="#" class="nav-link">
+                    <i class="fas fa-car"></i> <span>All Listings</span>
+                </a>
+                <a href="#" class="nav-link">
+                    <i class="fas fa-flag"></i> <span>Reports</span>
+                </a>
+            {% elif user.is_seller %}
+                <a href="#" class="nav-link">
+                    <i class="fas fa-list"></i> <span>My Listings</span>
+                </a>
+                <a href="#" class="nav-link">
+                    <i class="fas fa-shopping-bag"></i> <span>Orders Received</span>
+                </a>
+                <a href="{% url 'returns:vendor_list' %}" class="nav-link {% if request.resolver_match.url_name == 'vendor_list' %}active{% endif %}">
+                    <i class="fas fa-undo"></i> <span>Return Requests</span>
+                </a>
+                <a href="#" class="nav-link">
+                    <i class="fas fa-envelope"></i> <span>Messages</span>
+                </a>
+            {% else %}
+                <a href="{% url 'users:user-orders' %}" class="nav-link {% if request.resolver_match.url_name == 'user-orders' %}active{% endif %}">
+                    <i class="fas fa-box"></i> <span>My Orders</span>
+                </a>
+                <a href="{% url 'users:sell-my-car-list' %}" class="nav-link {% if request.resolver_match.url_name == 'sell-my-car-list' or request.resolver_match.url_name == 'sell-my-car-create' or request.resolver_match.url_name == 'sell-my-car-detail' or request.resolver_match.url_name == 'sell-my-car-edit' or request.resolver_match.url_name == 'sell-my-car-delete' %}active{% endif %}">
+                    <i class="fas fa-car-side"></i> <span>My Car</span>
+                </a>
+                <a href="{% url 'returns:my_returns' %}" class="nav-link {% if request.resolver_match.url_name == 'my_returns' %}active{% endif %}">
+                    <i class="fas fa-undo"></i> <span>My Returns</span>
+                </a>
+                <a href="#" class="nav-link">
+                    <i class="fas fa-heart"></i> <span>Wishlist</span>
+                    <span class="nav-badge">{{ saved_listings_count|default:0 }}</span>
+                </a>
+            {% endif %}
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-title">Settings</div>
+            <a href="{% url 'users:user-profile' %}" class="nav-link {% if request.resolver_match.url_name == 'user-profile' %}active{% endif %}">
+                <i class="fas fa-user"></i> <span>Profile</span>
+            </a>
+            
+            {% if user.is_client %}
+            <a href="#" class="nav-link">
+                <i class="fas fa-map-marker-alt"></i> <span>Addresses</span>
+            </a>
+            <a href="#" class="nav-link">
+                <i class="fas fa-credit-card"></i> <span>Payment Methods</span>
+            </a>
+            {% elif user.is_seller %}
+            <a href="#" class="nav-link">
+                <i class="fas fa-university"></i> <span>Payout Settings</span>
+            </a>
+            {% endif %}
+            
+            {% if user.is_admin %}
+            <a href="#" class="nav-link">
+                <i class="fas fa-cog"></i> <span>Site Settings</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="user-mini">
+            <div class="user-avatar">{{ user.first_name|default:user.email|default:''|first|upper }}</div>
+            <div class="user-details">
+                <h6>{% if user.is_authenticated %}{{ user.get_full_name|default:user.email }}{% else %}Guest{% endif %}</h6>
+                <p>{{ user.role|title }}</p>
+            </div>
+            <a href="{% url 'users:logout' %}" class="logout-icon" style="margin-left:auto; color:#d32f2f;"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <div class="main-content" id="mainContent">
+        
+        <div class="top-bar">
+            <div style="display:flex; align-items:center;">
+                <button class="toggle-btn" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="page-title">
+                    {% block page_title %}
+                    <h1>Welcome back, {{ user.first_name|default:user.email }}!</h1>
+                    <p>Here is an overview of your recent activity.</p>
+                    {% endblock %}
+                </div>
+            </div>
+
+            <div class="top-actions">
+                <button class="action-icon-btn">
+                    <i class="far fa-bell"></i>
+                    <span class="dot"></span>
+                </button>
+                <a href="{% url 'parts:part_list' %}" class="btn-black">
+                    <i class="fas fa-search"></i> Browse Parts
+                </a>
+            </div>
+        </div>
+
+        {% block content %}
+        {% endblock %}
+        
+    </div>
+
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const content = document.getElementById('mainContent');
+            const overlay = document.getElementById('sidebarOverlay');
+            
+            if (window.innerWidth > 768) {
+                // Desktop: Toggle Collapse Mode
+                sidebar.classList.toggle('collapsed');
+                content.classList.toggle('expanded');
+            } else {
+                // Mobile: Toggle Off-canvas
+                sidebar.classList.toggle('mobile-active');
+                overlay.classList.toggle('active');
+            }
+        }
+    </script>
+    {% endblock %}
+
+    {% block extra_js %}{% endblock %}
+
+  </body>
+</html>

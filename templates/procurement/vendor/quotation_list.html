@@ -1,0 +1,83 @@
+{% extends 'vendors/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-black tracking-tight">My Quotations</h1>
+        <a href="{% url 'procurement:vendor_manual_quote_create' %}" 
+           class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg transition-colors flex items-center">
+            <i class="fas fa-plus mr-2"></i> Create Manual Quotation
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-white border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Quote #</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Customer / RFQ</th>
+                        <th class="px-6 py-3 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th class="px-6 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for quote in quotations %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-bold text-black">
+                            {{ quote.quotation_reference }}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600 font-medium">
+                            {% if quote.rfq %}
+                                <span class="text-blue-600">RFQ: {{ quote.rfq.rfq_number }}</span>
+                            {% else %}
+                                <span class="text-gray-800">{{ quote.customer_name|default:"Manual Quote" }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            {{ quote.created_at|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm font-bold text-gray-900">
+                            {{ quote.currency }} {{ quote.total_amount|intcomma }}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider
+                                {% if quote.status == 'accepted' %}bg-green-100 text-green-800
+                                {% elif quote.status == 'rejected' %}bg-red-100 text-red-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ quote.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <div class="flex justify-end gap-2">
+                                <a href="{% url 'procurement:vendor_quotation_detail' quote.pk %}" 
+                                   class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors">
+                                    View
+                                </a>
+                                <a href="{% url 'procurement:vendor_quotation_update' quote.pk %}" 
+                                   class="bg-white border border-gray-300 hover:bg-gray-50 text-blue-600 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors">
+                                    Edit
+                                </a>
+                                <a href="{% url 'procurement:vendor_quotation_delete' quote.pk %}" 
+                                   class="bg-white border border-red-200 hover:bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors">
+                                    Delete
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-8 text-center text-gray-500">
+                            No quotations found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

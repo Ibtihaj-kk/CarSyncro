@@ -1,0 +1,54 @@
+{% extends 'user/base.html' %}
+
+{% block title %}{{ listing.title }} | CarSyncro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(15,23,42,0.06); }
+    .btn-outline { border:1px solid #111827; color:#111827; border-radius:10px; padding:8px 14px; text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+    .btn-outline:hover { background:#111827; color:#fff; }
+</style>
+{% endblock %}
+
+{% block page_title %}
+<h1>{{ listing.title }}</h1>
+<p>Review your listing details and make updates anytime.</p>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-card">
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;">
+        <div><strong>Price:</strong> {{ listing.price }}</div>
+        <div><strong>Status:</strong> {{ listing.status|title }}</div>
+        <div><strong>Year:</strong> {{ listing.year }}</div>
+        <div><strong>Mileage:</strong> {{ listing.kilometers }} km</div>
+        <div><strong>Make:</strong> {{ listing.make }}</div>
+        <div><strong>Model:</strong> {{ listing.model }}</div>
+        <div><strong>Fuel Type:</strong> {{ listing.fuel_type }}</div>
+        <div><strong>Transmission:</strong> {{ listing.transmission }}</div>
+        <div><strong>Body Type:</strong> {{ listing.body_type|default:'-' }}</div>
+        <div><strong>Doors:</strong> {{ listing.doors|default:'-' }}</div>
+        <div><strong>Exterior Color:</strong> {{ listing.exterior_color|default:'-' }}</div>
+        <div><strong>Interior Color:</strong> {{ listing.interior_color|default:'-' }}</div>
+        <div><strong>Location:</strong> {{ listing.location_city }}{% if listing.location_state %}, {{ listing.location_state }}{% endif %}, {{ listing.location_country }}</div>
+        <div><strong>VIN:</strong> {{ listing.vin|default:'-' }}</div>
+        <div><strong>Engine Type:</strong> {{ listing.engine_type|default:'-' }}</div>
+        <div><strong>Displacement:</strong> {{ listing.engine_size|default:'-' }}</div>
+        <div><strong>Horsepower:</strong> {{ listing.horsepower|default:'-' }}</div>
+        <div><strong>Torque:</strong> {{ listing.torque|default:'-' }}</div>
+        <div><strong>Drivetrain:</strong> {{ listing.drivetrain|default:'-' }}</div>
+        <div><strong>Fuel Economy City:</strong> {{ listing.fuel_economy_city|default:'-' }}</div>
+        <div><strong>Fuel Economy Highway:</strong> {{ listing.fuel_economy_highway|default:'-' }}</div>
+        <div><strong>Top Speed:</strong> {{ listing.top_speed|default:'-' }}</div>
+        <div><strong>Acceleration 0-60:</strong> {{ listing.acceleration_0_60|default:'-' }}</div>
+        <div style="grid-column:1/-1;">
+            <strong>Description:</strong>
+            <p style="margin-top:6px; color:#4b5563;">{{ listing.description|linebreaksbr }}</p>
+        </div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px; flex-wrap:wrap;">
+        <a href="{% url 'users:sell-my-car-list' %}" class="btn-outline">Back</a>
+        <a href="{% url 'users:sell-my-car-edit' listing.slug %}" class="btn-black"><i class="fas fa-edit"></i> Edit</a>
+    </div>
+</div>
+{% endblock %}

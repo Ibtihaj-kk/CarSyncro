@@ -1,0 +1,56 @@
+{% extends "components/base_component.html" %}
+
+{% block component_content %}
+<div class="max-w-[1400px] mx-auto px-4 md:px-8 py-8 md:py-12 flex flex-col md:flex-row items-center justify-between overflow-hidden relative {% if component.background_color == 'light' %}bg-gray-100 rounded-[2rem]{% elif component.background_color == 'dark' %}bg-gray-900 text-white rounded-[2rem]{% else %}bg-transparent{% endif %}">
+    
+    <div class="flex flex-col lg:flex-row items-center w-full {% if component.image_alignment == 'left' %}lg:flex-row-reverse{% endif %}">
+        
+        <!-- Text Section -->
+        <div class="w-full lg:w-5/12 flex flex-row items-start gap-4 md:gap-5 z-10">
+            <!-- Four Dots Icon -->
+            <div class="grid grid-cols-2 gap-1.5 shrink-0 mt-2 md:mt-3">
+                <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] {% if component.background_color == 'dark' %}bg-white{% else %}bg-[#111]{% endif %} rounded-tl-full rounded-tr-full rounded-bl-full"></div>
+                <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] {% if component.background_color == 'dark' %}bg-white{% else %}bg-[#111]{% endif %} rounded-full"></div>
+                <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] {% if component.background_color == 'dark' %}bg-white{% else %}bg-[#111]{% endif %} rounded-full"></div>
+                <div class="w-[14px] h-[14px] md:w-[16px] md:h-[16px] {% if component.background_color == 'dark' %}bg-white{% else %}bg-[#111]{% endif %} rounded-br-full rounded-tr-full rounded-bl-full"></div>
+            </div>
+
+            <div class="flex flex-col items-start gap-6 md:gap-7 w-full">
+                <h2 class="text-[2.5rem] md:text-5xl lg:text-[3.2rem] font-extrabold leading-[1.1] md:leading-[1.2] tracking-tight {% if component.background_color == 'dark' %}text-white{% else %}text-[#0a0a0a]{% endif %}">
+                    {{ component.headline }}
+                </h2>
+                
+                {% if component.content and component.content != '<p></p>' %}
+                <div class="text-lg md:text-xl opacity-90 leading-relaxed {% if component.background_color == 'dark' %}text-gray-300{% else %}text-gray-600{% endif %}">
+                    {{ component.content|safe }}
+                </div>
+                {% endif %}
+                
+                {% if component.button_text and component.button_link %}
+                <a href="{{ component.button_link }}" 
+                   class="px-6 md:px-8 py-3 md:py-3.5 rounded-full font-bold text-sm md:text-base lg:text-lg hover:scale-105 transition-transform duration-300 shadow-xl mt-2
+                   {% if component.background_color == 'dark' %}
+                       bg-white text-black hover:bg-gray-100
+                   {% else %}
+                       bg-[#111] text-white hover:bg-black
+                   {% endif %}">
+                    {{ component.button_text }}
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Image Section -->
+        <div class="w-full lg:w-7/12 relative mt-12 lg:mt-0 flex justify-center {% if component.image_alignment == 'left' %}lg:justify-start{% else %}lg:justify-end{% endif %}">
+            {% if component.image %}
+            <img src="{{ component.image.url }}" alt="{{ component.headline }}" class="w-[110%] md:w-full max-w-[800px] object-contain drop-shadow-2xl {% if component.image_alignment == 'right' %}lg:translate-x-8{% else %}lg:-translate-x-8{% endif %}">
+            {% else %}
+            <div class="w-full aspect-[4/3] sm:h-[400px] rounded-2xl bg-gray-200 flex items-center justify-center">
+                <span class="text-gray-400 font-semibold">No Image Uploaded</span>
+            </div>
+            {% endif %}
+        </div>
+        
+    </div>
+</div>
+{% endblock %}

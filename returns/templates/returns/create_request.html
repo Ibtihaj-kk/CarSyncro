@@ -1,0 +1,113 @@
+
+{% extends 'user/base.html' %}
+{% load static %}
+
+{% block title %}Create Return Request | CarSyncro{% endblock %}
+
+{% load vendor_currency %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="text-center mb-5">
+                <h2 class="fw-bold mb-2">Create Return Request</h2>
+                <p class="text-muted">
+                    For {% if order_type == 'po' %}PO #{{ order.po_number }}{% else %}Order #{{ order.order_number }}{% endif %}
+                </p>
+            </div>
+            
+            <form method="post">
+                {% csrf_token %}
+                
+                <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                    <div class="card-header bg-light py-3 border-0">
+                        <h5 class="mb-0 fw-bold">Select Items to Return</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        {% for item in items %}
+                            <div class="form-check mb-3 p-4 border rounded-4 bg-white shadow-sm position-relative">
+                                <div class="d-flex align-items-center">
+                                    <input class="form-check-input me-3 fs-5" type="checkbox" name="item_{{ item.id }}_selected" id="item_{{ item.id }}_selected" style="cursor: pointer;">
+                                    <label class="form-check-label flex-grow-1 cursor-pointer" for="item_{{ item.id }}_selected">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="fw-bold fs-6">
+                                                {% if item.part %}
+                                                    {{ item.part.material_description }}
+                                                {% else %}
+                                                    {{ item.part_description|default:"Item" }}
+                                                {% endif %}
+                                            </span>
+                                            <span class="badge bg-light text-dark border rounded-pill">{% vendor_currency_value item.unit_price|default:item.price from_currency=order.currency %}</span>
+                                        </div>
+                                        <small class="text-muted d-block mt-1">
+                                            Purchased Qty: <span class="fw-medium text-dark">{{ item.quantity_received|default:item.quantity }}</span>
+                                        </small>
+                                    </label>
+                                </div>
+                                
+                                <div class="mt-4 pt-3 border-top row g-3" id="item_{{ item.id }}_details" style="display:none;">
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-muted fw-bold text-uppercase">Return Qty</label>
+                                        <input type="number" name="item_{{ item.id }}_qty" class="form-control" min="1" max="{{ item.quantity_received|default:item.quantity }}" value="1">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-muted fw-bold text-uppercase">Condition</label>
+                                        <select name="item_{{ item.id }}_condition" class="form-select">
+                                            <option value="new">New / Unopened</option>
+                                            <option value="open_box">Open Box</option>
+                                            <option value="damaged">Damaged / Defective</option>
+                                            <option value="wrong_item">Wrong Item Sent</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-muted fw-bold text-uppercase">Resolution</label>
+                                        <select name="item_{{ item.id }}_resolution" class="form-select">
+                                            <option value="refund">Refund</option>
+                                            <option value="replacement">Replacement</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                    <div class="card-header bg-light py-3 border-0">
+                        <h5 class="mb-0 fw-bold">Reason for Return</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Please provide a detailed reason</label>
+                            <textarea name="reason" class="form-control" rows="4" placeholder="e.g., Item arrived damaged, wrong size, etc." required></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-3 d-md-flex justify-content-md-end">
+                    <a href="{% url 'returns:select_order' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2">Cancel</a>
+                    <button type="submit" class="btn btn-dark rounded-pill px-5 py-2 fw-bold">Submit Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const checkboxes = document.querySelectorAll('.form-check-input');
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const detailsDiv = document.getElementById(this.id.replace('_selected', '_details'));
+                if (this.checked) {
+                    detailsDiv.style.display = 'flex';
+                    // Add subtle animation or highlight if needed
+                } else {
+                    detailsDiv.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

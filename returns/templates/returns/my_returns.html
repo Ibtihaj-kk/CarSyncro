@@ -1,0 +1,114 @@
+
+{% extends 'user/base.html' %}
+{% load static %}
+{% load vendor_currency %}
+
+{% block title %}My Returns | CarSyncro{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">My Returns</h2>
+            <p class="text-muted mb-0">Track and manage your return requests</p>
+        </div>
+        <a href="{% url 'returns:select_order' %}" class="btn btn-dark rounded-pill px-4">
+            <i class="fas fa-plus me-2"></i> Request New Return
+        </a>
+    </div>
+
+    {% if page_obj %}
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="py-3 ps-4">RMA Number</th>
+                            <th class="py-3">Status</th>
+                            <th class="py-3">Order Ref</th>
+                            <th class="py-3">Refund Amount</th>
+                            <th class="py-3">Date</th>
+                            <th class="py-3 text-end pe-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rma in page_obj %}
+                            <tr>
+                                <td class="ps-4">
+                                    <span class="fw-bold text-dark">{{ rma.rma_number }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill 
+                                        {% if rma.status == 'completed' %}bg-success-subtle text-success
+                                        {% elif rma.status == 'rejected' or rma.status == 'cancelled' %}bg-danger-subtle text-danger
+                                        {% elif rma.status == 'requested' %}bg-warning-subtle text-warning-emphasis
+                                        {% else %}bg-info-subtle text-info-emphasis{% endif %} px-3 py-2">
+                                        {{ rma.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if rma.order.order_number %}
+                                        <span class="font-monospace text-muted">#{{ rma.order.order_number }}</span>
+                                    {% elif rma.order.po_number %}
+                                        <span class="font-monospace text-muted">{{ rma.order.po_number }}</span>
+                                    {% else %}
+                                        <span class="text-muted">N/A</span>
+                                    {% endif %}
+                                </td>
+                                <td class="fw-medium">
+                                    {% vendor_currency_value rma.total_refund_amount from_currency=rma.currency %}
+                                </td>
+                                <td class="text-muted">{{ rma.created_at|date:"M d, Y" }}</td>
+                                <td class="text-end pe-4">
+                                    <a href="{% url 'returns:return_detail' rma.rma_number %}" class="btn btn-sm btn-outline-dark rounded-pill px-3">
+                                        View Details
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+            <nav aria-label="Page navigation" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link rounded-start-pill border-0 shadow-sm" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                        </li>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                        <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                            <a class="page-link border-0 shadow-sm {% if page_obj.number == num %}bg-dark border-dark{% endif %}" href="?page={{ num }}">{{ num }}</a>
+                        </li>
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link rounded-end-pill border-0 shadow-sm" href="?page={{ page_obj.next_page_number }}">Next</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        {% endif %}
+
+    {% else %}
+        <div class="text-center py-5 bg-white rounded-4 shadow-sm border-0">
+            <div class="mb-3">
+                <div class="d-inline-flex align-items-center justify-content-center bg-light rounded-circle p-4 mb-3" style="width: 80px; height: 80px;">
+                    <i class="fas fa-box-open fa-2x text-muted"></i>
+                </div>
+                <h4 class="fw-bold">No Returns Yet</h4>
+                <p class="text-muted">You haven't requested any returns yet.</p>
+                <a href="{% url 'returns:select_order' %}" class="btn btn-dark rounded-pill px-4 mt-2">
+                    Start a Return
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

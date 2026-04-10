@@ -1,0 +1,634 @@
+{% extends 'user/base.html' %}
+{% load static %}
+
+{% block title %}CarSyncro Registration{% endblock %}
+
+{% block css_dependencies %}
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+{% endblock %}
+
+{% block extra_css %}
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #ffffff; color: #111; }
+        
+        /* Modern Input Styling */
+        .modern-input {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #111;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            outline: none;
+            line-height: 0rem!important;
+        }
+        .modern-input:focus {
+            border-color: #000000;
+            box-shadow: 0 0 0 1px #000000;
+        }
+        .input-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #4b5563;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        /* Service Pills */
+        .service-pill {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            color: #374151;
+            transition: all 0.2s ease;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .service-pill:hover {
+            border-color: #9ca3af;
+            transform: translateY(-1px);
+        }
+        .service-pill.selected {
+            background: #000000;
+            border-color: #000000;
+            color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .terms-scroll::-webkit-scrollbar { width: 6px; }
+        .terms-scroll::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .terms-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+        .terms-scroll::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+        .nav-item.active { color: #000; font-weight: 700; position: relative; }
+        .nav-item.active::before {
+            content: ''; position: absolute; left: -24px; top: 50%; transform: translateY(-50%);
+            width: 4px; height: 100%; background: black; border-radius: 0 4px 4px 0;
+        }
+        .nav-item { position: relative; }
+
+        .password-toggle-btn {
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            transform: translateY(-50%);
+            /* width: 36px; */
+            /* height: 36px; */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 15px;
+            /* border: 1px solid #e5e7eb; */
+            /* background: #ffffff; */
+            color: #6b7280;
+        }
+        .password-toggle-btn:hover { border-color: #9ca3af; color: #111; }
+        #passwordInput, #confirmPasswordInput { padding-right: 52px; }
+
+        /* Animation */
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+{% endblock %}
+
+{% block layout %}
+    <!-- Wrapper div replacing body -->
+    <div class="bg-white min-h-screen flex flex-col md:flex-row text-gray-800">
+    
+    <aside class="w-full md:w-1/3 md:max-w-xs border-r border-gray-100 bg-gray-50/50 p-8 md:h-screen md:sticky md:top-0 flex flex-col justify-between z-20">
+        
+        <div class="mb-10">
+            <a href="{% url 'home' %}" class="block">
+                <div class="flex items-center gap-3 mb-2">
+                    <img src="{% static 'images/car-syncro.png' %}" alt="Logo-Image" class="h-9 w-auto object-contain">
+                </div>
+                <div class="md:hidden text-xs font-bold text-gray-400 uppercase tracking-wide">
+                    Step <span id="mobile-step-count">1</span> of 2
+                </div>
+            </a>
+        </div>
+
+        <div class="flex-1 flex flex-row md:flex-col justify-between md:justify-center gap-6 overflow-x-auto md:overflow-visible pb-4 md:pb-0">
+            <div id="tab-1" class="nav-item active text-sm md:text-lg text-gray-400 cursor-pointer whitespace-nowrap transition-colors" onclick="goToStep(1)">
+                Account Creation
+            </div>
+            <div id="tab-2" class="nav-item text-sm md:text-lg text-gray-400 cursor-pointer whitespace-nowrap transition-colors hover:text-gray-600" onclick="goToStep(2)">
+                Personal Info
+            </div>
+        </div>
+
+        <div class="hidden md:block text-xs text-gray-400 mt-auto">
+            &copy; 2024 CarSyncro Inc.
+        </div>
+        
+    </aside>
+
+    <main class="flex-1 w-full p-6 md:p-12 lg:p-16 flex flex-col items-center">
+        
+        {% if messages %}
+        <div class="w-full max-w-lg mb-6">
+            {% for message in messages %}
+            <div class="p-4 mb-4 text-sm text-white rounded-lg {% if message.tags == 'error' %}bg-red-500{% else %}bg-green-500{% endif %}" role="alert">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{% url 'users:register_page' %}{% if request.GET.next %}?next={{ request.GET.next }}{% endif %}" class="w-full flex flex-col items-center">
+            {% csrf_token %}
+            <input type="hidden" name="services" id="services-input">
+            
+            <section id="step-1" class="step-content w-full max-w-lg text-center fade-in">
+                <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 mb-3 tracking-tight">Start Your Journey</h1>
+                <p class="text-gray-500 text-lg mb-10">Create your account to access the marketplace.</p>
+                
+                <div class="flex flex-col items-center space-y-5 w-full">
+                    <div class="w-full text-left">
+                        <label class="input-label ml-1">Email Address</label>
+                        <input type="email" name="email" id="emailInput" placeholder="name@example.com" class="modern-input py-3 md:py-4 text-lg text-center" required>
+                        <p id="emailError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+                    
+                    <div class="w-full text-left">
+                        <label class="input-label ml-1">Password</label>
+                        <div class="relative">
+                            <input type="password" name="password" id="passwordInput" placeholder="Create a password" class="modern-input py-3 md:py-4 text-lg text-center" required>
+                            <button type="button" class="password-toggle-btn" data-toggle-password="#passwordInput" aria-label="Toggle password visibility">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                        <p id="passwordError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+
+                    <div class="w-full text-left">
+                        <label class="input-label ml-1">Confirm Password</label>
+                        <div class="relative">
+                            <input type="password" name="confirm_password" id="confirmPasswordInput" placeholder="Confirm your password" class="modern-input py-3 md:py-4 text-lg text-center" required>
+                            <button type="button" class="password-toggle-btn" data-toggle-password="#confirmPasswordInput" aria-label="Toggle confirm password visibility">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                        <p id="confirmPasswordError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+                    
+                    <button type="button" onclick="goToStep(2)" class="w-full bg-black text-white py-4 text-lg font-bold rounded-lg shadow-md hover:bg-gray-800 hover:shadow-lg transition-all transform hover:-translate-y-1">
+                        Get Started
+                    </button>
+                    
+                    <div class="pt-6 w-full border-t border-gray-100 mt-4">
+                        <a href="{% url 'login' %}" class="flex items-center justify-center space-x-2 w-full text-gray-500 hover:text-black font-medium transition-colors py-2">
+                            <span>Already have an account? Login</span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section id="step-2" class="step-content w-full max-w-3xl hidden fade-in">
+                <div class="mb-8 text-center md:text-left">
+                    <h1 class="text-3xl font-bold text-gray-800">Personal Details</h1>
+                    <p class="text-gray-500 mt-2">Please fill in your information below</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
+                    <input type="hidden" name="role" value="client">
+                    
+                    <div class="md:col-span-1">
+                        <label class="input-label">First Name</label>
+                        <input type="text" name="first_name" id="firstNameInput" class="modern-input" placeholder="e.g. John" required>
+                        <p id="firstNameError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+                    
+                    <div class="md:col-span-1">
+                        <label class="input-label">Last Name</label>
+                        <input type="text" name="last_name" id="lastNameInput" class="modern-input" placeholder="e.g. Doe" required>
+                        <p id="lastNameError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="input-label">Address</label>
+                        <input type="text" name="address" id="addressInput" class="modern-input" placeholder="House/Apartment No, Street Name">
+                        <p id="addressError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="input-label">Country</label>
+                        <select name="country" id="regCountrySelect" class="modern-input cursor-pointer bg-white">
+                            <option value="" disabled selected>Select Country</option>
+                            <option value="AE">United Arab Emirates</option>
+                            <option value="SA">Saudi Arabia</option>
+                            <option value="QA">Qatar</option>
+                            <option value="OM">Oman</option>
+                            <option value="BH">Bahrain</option>
+                            <option value="PK">Pakistan</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="input-label">City</label>
+                        <select name="city_id" id="regCitySelect" class="modern-input cursor-pointer bg-white" required>
+                            <option value="" disabled selected>Select City</option>
+                        </select>
+                        <p id="cityError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+
+                    <div id="regCityAreaContainer" style="display:none;">
+                        <label class="input-label">City Area</label>
+                        <select name="city_area_id" id="regCityAreaSelect" class="modern-input cursor-pointer bg-white">
+                            <option value="">Select Area</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="input-label">Postal Code</label>
+                        <input type="text" name="postal_code" id="postalCodeInput" class="modern-input" placeholder="Zip/Postal Code">
+                        <p id="postalCodeError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+
+                    <div class="md:col-span-1">
+                        <label class="input-label">Phone Number</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <select name="phone_country_code" id="regPhoneCountryCode" class="modern-input cursor-pointer bg-white text-sm">
+                                <option value="">Code</option>
+                                <option value="+971">+971 (UAE)</option>
+                                <option value="+966">+966 (Saudi Arabia)</option>
+                                <option value="+974">+974 (Qatar)</option>
+                                <option value="+968">+968 (Oman)</option>
+                                <option value="+973">+973 (Bahrain)</option>
+                                <option value="+92">+92 (Pakistan)</option>
+                            </select>
+                            <input type="text" name="phone" id="phoneInput" class="modern-input col-span-2" placeholder="555 000 0000">
+                        </div>
+                        <p id="phoneError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+                    
+                    <div>
+                        <label class="input-label">National ID</label>
+                        <input type="text" name="national_id" id="nationalIdInput" class="modern-input" placeholder="ID Number">
+                        <p id="nationalIdError" class="text-red-500 text-sm mt-1 hidden"></p>
+                    </div>
+                    
+
+                </div>
+
+                <div class="mt-10 flex flex-col items-center">
+                    <div class="bg-gray-50 rounded-2xl p-6 mb-8 border border-gray-100 text-left w-full">
+                        <h3 class="font-bold text-gray-900 mb-3 text-sm uppercase tracking-wide">Terms & Conditions</h3>
+                        <div class="bg-white rounded-xl p-4 h-32 overflow-y-auto text-xs text-gray-500 mb-4 border border-gray-200 terms-scroll leading-relaxed">
+                            <p class="mb-2"><strong>1. Acceptance of Terms:</strong> By registering on CarSyncro, you agree to these terms...</p>
+                            <p class="mb-2"><strong>2. Account Responsibilities:</strong> You agree to provide accurate information and keep it updated...</p>
+                            <p class="mb-2"><strong>3. Fees & Payments:</strong> If applicable, platform fees and charges may apply based on usage...</p>
+                            <p><strong>4. Termination:</strong> CarSyncro may suspend accounts violating policies...</p>
+                        </div>
+                        <label class="flex items-start space-x-3 cursor-pointer p-2 hover:bg-gray-100 rounded-lg transition">
+                            <div class="flex items-center h-5">
+                                <input id="terms-checkbox" name="terms_accepted" type="checkbox" class="w-4 h-4 text-black border-gray-300 rounded focus:ring-black cursor-pointer" required>
+                            </div>
+                            <span class="text-sm text-gray-600">I confirm that I have read and agree to the <a href="#" class="text-black font-bold hover:underline">Terms & Conditions</a> and <a href="#" class="text-black font-bold hover:underline">Privacy Policy</a>.</span>
+                        </label>
+                    </div>
+
+                    <div class="flex justify-between items-center w-full pt-4">
+                        <button type="button" onclick="goToStep(1)" class="px-6 py-2.5 text-gray-500 hover:text-black font-semibold transition-colors text-sm">
+                            ← Back
+                        </button>
+                        <button id="finish-btn" type="submit" class="w-full max-w-xs bg-gradient-to-r from-green-600 to-green-500 text-white text-lg font-bold py-4 rounded-xl shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 opacity-50 cursor-not-allowed" disabled>
+                            Complete Registration
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Removed Step 3 section -->
+        </form>
+
+    </main>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        let isEmailValid = false;
+
+        function validatePassword(password) {
+            if (!password || password.length < 8) return 'Password must be at least 8 characters';
+            if (!/[a-z]/.test(password)) return 'Password must include a lowercase letter';
+            if (!/[A-Z]/.test(password)) return 'Password must include an uppercase letter';
+            if (!/[0-9]/.test(password)) return 'Password must include a number';
+            return null;
+        }
+
+        function setupPasswordToggles() {
+            document.querySelectorAll('[data-toggle-password]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const targetSelector = this.getAttribute('data-toggle-password');
+                    const input = document.querySelector(targetSelector);
+                    if (!input) return;
+                    input.type = input.type === 'password' ? 'text' : 'password';
+                    const icon = this.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('fa-eye');
+                        icon.classList.toggle('fa-eye-slash');
+                    }
+                });
+            });
+        }
+
+        function goToStep(stepNumber) {
+            // Reset all errors first
+            document.querySelectorAll('.text-red-500').forEach(el => el.classList.add('hidden'));
+
+            // Simple validation before proceeding
+            if (stepNumber === 2) {
+                const email = document.getElementById('emailInput').value;
+                const password = document.getElementById('passwordInput').value;
+                const confirmPassword = document.getElementById('confirmPasswordInput') ? document.getElementById('confirmPasswordInput').value : '';
+                let hasError = false;
+
+                if (!email) {
+                    const emailError = document.getElementById('emailError');
+                    emailError.textContent = 'Email address is required';
+                    emailError.classList.remove('hidden');
+                    hasError = true;
+                }
+
+                if (!password) {
+                    const passwordError = document.getElementById('passwordError');
+                    passwordError.textContent = 'Password is required';
+                    passwordError.classList.remove('hidden');
+                    hasError = true;
+                }
+
+                if (password) {
+                    const passwordValidationMessage = validatePassword(password);
+                    if (passwordValidationMessage) {
+                        const passwordError = document.getElementById('passwordError');
+                        passwordError.textContent = passwordValidationMessage;
+                        passwordError.classList.remove('hidden');
+                        hasError = true;
+                    }
+                }
+
+                if (!confirmPassword) {
+                    const confirmPasswordError = document.getElementById('confirmPasswordError');
+                    if (confirmPasswordError) {
+                        confirmPasswordError.textContent = 'Confirm password is required';
+                        confirmPasswordError.classList.remove('hidden');
+                    }
+                    hasError = true;
+                } else if (password && password !== confirmPassword) {
+                    const confirmPasswordError = document.getElementById('confirmPasswordError');
+                    if (confirmPasswordError) {
+                        confirmPasswordError.textContent = 'Passwords do not match';
+                        confirmPasswordError.classList.remove('hidden');
+                    }
+                    hasError = true;
+                }
+
+                if (hasError) return;
+
+                if (!isEmailValid) {
+                    const emailError = document.getElementById('emailError');
+                    if (emailError.textContent === '') {
+                        emailError.textContent = 'Please enter a valid and available email address.';
+                    }
+                    emailError.classList.remove('hidden');
+                    return;
+                }
+            }
+            
+            document.querySelectorAll('.step-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`step-${stepNumber}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active', 'text-black', 'font-bold');
+                el.classList.add('text-gray-400');
+            });
+
+            const activeTab = document.getElementById(`tab-${stepNumber}`);
+            activeTab.classList.remove('text-gray-400');
+            activeTab.classList.add('active', 'text-black', 'font-bold');
+
+            const mobileCounter = document.getElementById('mobile-step-count');
+            if(mobileCounter) mobileCounter.innerText = stepNumber;
+        }
+
+        function toggleSelect(element) {
+            element.classList.toggle('selected');
+            updateServicesInput();
+        }
+
+        function updateServicesInput() {
+            const selected = Array.from(document.querySelectorAll('.service-pill.selected'))
+                .map(el => (el.dataset && el.dataset.service) ? el.dataset.service : el.innerText.trim());
+            document.getElementById('services-input').value = JSON.stringify(selected);
+        }
+
+        // Logic for Terms & Conditions Checkbox
+        const termsCheckbox = document.getElementById('terms-checkbox');
+        const finishBtn = document.getElementById('finish-btn');
+
+        if(termsCheckbox && finishBtn) {
+            termsCheckbox.addEventListener('change', function() {
+                if (this.checked) {
+                    finishBtn.disabled = false;
+                    finishBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    finishBtn.disabled = true;
+                    finishBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            });
+        }
+
+        // City Area Logic
+        document.addEventListener('DOMContentLoaded', function() {
+            // Email Validation Logic
+            const emailInput = document.getElementById('emailInput');
+            const emailError = document.getElementById('emailError');
+            
+            // Helper to clear error on input
+            function clearErrorOnInput(inputId, errorId) {
+                const input = document.getElementById(inputId);
+                const error = document.getElementById(errorId);
+                if (input && error) {
+                    input.addEventListener('input', function() {
+                        error.classList.add('hidden');
+                        error.textContent = '';
+                    });
+                }
+            }
+
+            clearErrorOnInput('passwordInput', 'passwordError');
+            clearErrorOnInput('confirmPasswordInput', 'confirmPasswordError');
+            clearErrorOnInput('firstNameInput', 'firstNameError');
+            clearErrorOnInput('lastNameInput', 'lastNameError');
+            clearErrorOnInput('addressInput', 'addressError');
+            clearErrorOnInput('postalCodeInput', 'postalCodeError');
+            clearErrorOnInput('phoneInput', 'phoneError');
+            clearErrorOnInput('nationalIdInput', 'nationalIdError');
+            setupPasswordToggles();
+            
+            const citySelectElement = document.getElementById('regCitySelect');
+            if (citySelectElement) {
+                citySelectElement.addEventListener('change', function() {
+                    const error = document.getElementById('cityError');
+                    if (error) {
+                         error.classList.add('hidden');
+                         error.textContent = '';
+                    }
+                });
+            }
+
+            if (emailInput) {
+                emailInput.addEventListener('input', function() {
+                    // Reset state on input
+                    emailError.classList.add('hidden');
+                    emailError.textContent = '';
+                    isEmailValid = false; 
+                });
+
+                emailInput.addEventListener('blur', function() {
+                    const email = this.value;
+                    if (email && email.includes('@')) {
+                        checkEmailAvailability(email);
+                    }
+                });
+            }
+
+            function checkEmailAvailability(email) {
+                fetch(`/api/users/check-email/?email=${encodeURIComponent(email)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.available) {
+                            isEmailValid = true;
+                            emailError.classList.add('hidden');
+                            emailError.textContent = '';
+                        } else {
+                            isEmailValid = false;
+                            emailError.classList.remove('hidden');
+                            emailError.textContent = data.message || 'Email is already taken';
+                        }
+                    })
+                    .catch(err => console.error('Error checking email:', err));
+            }
+
+            const citySelect = document.getElementById('regCitySelect');
+            const cityAreaSelect = document.getElementById('regCityAreaSelect');
+            const cityAreaContainer = document.getElementById('regCityAreaContainer');
+            const countrySelect = document.getElementById('regCountrySelect');
+            const phoneCodeSelect = document.getElementById('regPhoneCountryCode');
+            const registrationForm = document.querySelector('form[action*="register"]');
+            const phoneInput = document.getElementById('phoneInput');
+
+            function autoSelectPhoneCode(countryCode) {
+                if (!phoneCodeSelect) return;
+                const codeMap = {
+                    AE: '+971',
+                    SA: '+966',
+                    QA: '+974',
+                    OM: '+968',
+                    BH: '+973',
+                    PK: '+92',
+                };
+                if (codeMap[countryCode]) {
+                    phoneCodeSelect.value = codeMap[countryCode];
+                }
+            }
+
+            // Fetch cities based on selected country
+            function fetchCities(countryCode) {
+                if (!countryCode) {
+                    citySelect.innerHTML = '<option value="" disabled selected>Select City</option>';
+                    cityAreaContainer.style.display = 'none';
+                    return;
+                }
+
+                fetch(`/parts/ajax/cities/?country_code=${countryCode}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.cities.length > 0) {
+                            citySelect.innerHTML = '<option value="" disabled selected>Select City</option>';
+                            data.cities.forEach(city => {
+                                const option = document.createElement('option');
+                                option.value = city.id;
+                                option.textContent = city.name;
+                                citySelect.appendChild(option);
+                            });
+                        } else {
+                            citySelect.innerHTML = '<option value="" disabled selected>No cities available</option>';
+                            cityAreaContainer.style.display = 'none';
+                        }
+                    })
+                    .catch(error => console.error('Error fetching cities:', error));
+            }
+
+            function fetchAreas(cityId) {
+                if (!cityId) {
+                    cityAreaContainer.style.display = 'none';
+                    return;
+                }
+
+                fetch(`/parts/ajax/city-areas/?city_id=${cityId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.areas.length > 0) {
+                            cityAreaContainer.style.display = 'block';
+                            cityAreaSelect.innerHTML = '<option value="">Select Area</option>';
+                            
+                            data.areas.forEach(area => {
+                                const option = document.createElement('option');
+                                option.value = area.id;
+                                option.textContent = area.name;
+                                cityAreaSelect.appendChild(option);
+                            });
+                        } else {
+                            cityAreaContainer.style.display = 'none';
+                        }
+                    })
+                    .catch(error => console.error('Error fetching areas:', error));
+            }
+
+            if (citySelect) {
+                citySelect.addEventListener('change', function() {
+                    fetchAreas(this.value);
+                });
+                
+                // If re-rendering with value selected
+                if (citySelect.value) {
+                    fetchAreas(citySelect.value);
+                }
+            }
+
+            if (countrySelect) {
+                countrySelect.addEventListener('change', function() {
+                    autoSelectPhoneCode(this.value);
+                    fetchCities(this.value);
+                });
+                
+                // Fetch cities on page load if country is already selected
+                if (countrySelect.value) {
+                    autoSelectPhoneCode(countrySelect.value);
+                    fetchCities(countrySelect.value);
+                }
+            }
+
+            if (registrationForm && phoneInput && phoneCodeSelect) {
+                registrationForm.addEventListener('submit', function() {
+                    const selectedCode = (phoneCodeSelect.value || '').trim();
+                    const phoneValue = (phoneInput.value || '').trim();
+                    if (!selectedCode || !phoneValue) return;
+                    if (phoneValue.startsWith('+')) return;
+                    phoneInput.value = `${selectedCode} ${phoneValue}`;
+                });
+            }
+        });
+    </script>
+{% endblock %}

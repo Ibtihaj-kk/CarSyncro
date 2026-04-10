@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block content %}
+<div id="content-main">
+    <form action="" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div style="padding: 20px; background: white; border: 1px solid #ddd; border-radius: 4px;">
+            <h2>Import Redirects from CSV</h2>
+            <p>Upload a CSV file with two columns: <strong>old_path</strong>, <strong>new_path</strong>. No header row required.</p>
+            
+            {% if form.errors %}
+                <div class="errornote">
+                    {{ form.errors }}
+                </div>
+            {% endif %}
+
+            <fieldset class="module aligned">
+                <div class="form-row">
+                    {{ form.csv_file.errors }}
+                    <label for="{{ form.csv_file.id_for_label }}">CSV File:</label>
+                    {{ form.csv_file }}
+                    <p class="help">{{ form.csv_file.help_text }}</p>
+                </div>
+                <div class="form-row">
+                    {{ form.redirect_type.errors }}
+                    <label for="{{ form.redirect_type.id_for_label }}">Redirect Type:</label>
+                    {{ form.redirect_type }}
+                </div>
+                <div class="form-row">
+                    {{ form.overwrite.errors }}
+                    <label for="{{ form.overwrite.id_for_label }}">Overwrite:</label>
+                    {{ form.overwrite }}
+                    <p class="help">{{ form.overwrite.help_text }}</p>
+                </div>
+            </fieldset>
+
+            <div class="submit-row">
+                <input type="submit" value="Import Redirects" class="default" name="apply">
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "admin_panel/base.html" %}
+
+{% block title %}Cleanup Media | CarSyncro Admin{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex items-center justify-between">
+    <div>
+        <a href="{% url 'admin_panel:media_list' %}" class="text-sm text-gray-500 hover:text-gray-900 mb-2 inline-flex items-center gap-2">
+            <i class="fas fa-arrow-left"></i> Back to Media Library
+        </a>
+        <h1 class="text-2xl font-bold text-gray-900">Cleanup Orphaned Media</h1>
+    </div>
+</div>
+
+<div class="max-w-2xl mx-auto mt-12">
+    <div class="bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden">
+        <div class="p-8 text-center">
+            <div class="w-16 h-16 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-broom text-2xl"></i>
+            </div>
+            
+            <h1 class="text-2xl font-bold text-gray-900 mb-2">Clean Up Files</h1>
+            
+            <p class="text-gray-600 mb-4">
+                You have <strong>{{ orphaned_count }}</strong> orphaned media file(s).
+            </p>
+            <p class="text-sm text-gray-500 mb-8 bg-gray-50 p-4 rounded-xl">
+                Orphaned files are media files that are no longer referenced by any page or component in the system. Deleting them will free up storage space. This action cannot be undone.
+            </p>
+
+            <form method="post" class="flex justify-center gap-4">
+                {% csrf_token %}
+                <a href="{% url 'admin_panel:media_list' %}" class="px-6 py-2.5 text-gray-700 font-medium hover:bg-gray-50 rounded-xl transition-colors border border-gray-200">
+                    Cancel
+                </a>
+                <button type="submit" {% if orphaned_count == 0 %}disabled{% endif %} class="px-6 py-2.5 bg-orange-600 text-white font-medium rounded-xl hover:bg-orange-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    Delete {{ orphaned_count }} File(s)
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

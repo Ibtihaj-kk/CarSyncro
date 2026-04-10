@@ -1,0 +1,34 @@
+{% extends 'admin_panel/base.html' %}
+{% load static %}
+
+{% block title %}Vehicle Catalog Item | CarSyncro{% endblock %}
+{% block header_title %}Vehicle Catalog Item{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-extrabold text-gray-900">{{ catalog_item.part_number }}</h1>
+            <p class="text-sm text-gray-500">Vehicle catalog item details.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'admin_panel:vehicle_catalog_management' %}" class="px-4 py-2 border border-gray-200 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 transition">Back</a>
+            <a href="{% url 'admin_panel:vehicle_catalog_edit' catalog_item.id %}" class="px-4 py-2 bg-black text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition">Edit</a>
+        </div>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+        <dl class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Vendor</dt><dd class="text-sm text-gray-900 font-semibold">{{ catalog_item.vendor.name }}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Vehicle Type</dt><dd class="text-sm text-gray-900 font-semibold">{% firstof catalog_item.vehicle_type catalog_item.category.name "-" %}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Make</dt><dd class="text-sm text-gray-900 font-semibold">{% firstof catalog_item.make "-" %}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Model</dt><dd class="text-sm text-gray-900 font-semibold">{% firstof catalog_item.model "-" %}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Year</dt><dd class="text-sm text-gray-900 font-semibold">{% firstof catalog_item.year "-" %}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Trim</dt><dd class="text-sm text-gray-900 font-semibold">{% firstof catalog_item.trim "-" %}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Engine</dt><dd class="text-sm text-gray-900 font-semibold">{% firstof catalog_item.engine "-" %}</dd></div>
+            <div><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Created</dt><dd class="text-sm text-gray-900 font-semibold">{{ catalog_item.created_at|date:"M d, Y H:i" }}</dd></div>
+            <div class="md:col-span-2"><dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Description</dt><dd class="text-sm text-gray-900 font-semibold">{{ catalog_item.description }}</dd></div>
+        </dl>
+    </div>
+</div>
+{% endblock %}

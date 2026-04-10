@@ -1,0 +1,124 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block header_title %}Module Refresh Console{% endblock %}
+{% block header_subtitle %}Run module-wise refresh actions and rollback safely{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
+    {% for module in modules %}
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-bold text-gray-900">{{ module.label }}</h3>
+            <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700">v{{ module.current_version }}</span>
+                {% if module.installed %}
+                <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-green-100 text-green-700">Installed</span>
+                {% else %}
+                <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-yellow-100 text-yellow-700">Not Installed</span>
+                {% endif %}
+            </div>
+        </div>
+        <p class="text-sm text-gray-600 mb-5">{{ module.description }}</p>
+
+        <form method="post" class="space-y-3">
+            {% csrf_token %}
+            <input type="hidden" name="intent" value="refresh">
+            <input type="hidden" name="module" value="{{ module.key }}">
+            <label class="flex items-center justify-between text-sm text-gray-700">
+                <span>Dry run</span>
+                <input type="checkbox" name="dry_run" class="rounded border-gray-300 text-black focus:ring-black">
+            </label>
+            <label class="flex items-center justify-between text-sm text-gray-700">
+                <span>Protect super/master admins</span>
+                <input type="checkbox" name="protect_privileged_accounts" class="rounded border-gray-300 text-black focus:ring-black" checked>
+            </label>
+            {% if module.key == 'users' %}
+            <div class="text-xs font-bold text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                Users refresh permanently removes all non-protected accounts. Admin, master admin and staff accounts stay preserved.
+            </div>
+            {% endif %}
+            <button type="submit" class="w-full px-4 py-2.5 bg-black text-white rounded-xl font-bold hover:bg-gray-900 transition disabled:opacity-50 disabled:cursor-not-allowed" {% if not module.installed %}disabled{% endif %}>
+                Refresh {{ module.label }}
+            </button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+    <div class="p-6 border-b border-gray-100">
+        <h3 class="text-lg font-bold text-gray-900">Execution History</h3>
+        <p class="text-sm text-gray-600 mt-1">Rollback is available for successful refresh operations that are not already reverted, except permanent user removals.</p>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-100">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">ID</th>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Module</th>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Requested By</th>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Started</th>
+                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Result</th>
+                    <th class="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-100">
+                {% for item in operations %}
+                <tr>
+                    <td class="px-6 py-4 text-sm text-gray-900 font-bold">#{{ item.id }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-700">{{ item.get_module_display }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-700">{{ item.get_action_display }}</td>
+                    <td class="px-6 py-4 text-sm">
+                        {% if item.status == 'success' %}
+                        <span class="px-2 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">Success</span>
+                        {% elif item.status == 'failed' %}
+                        <span class="px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700">Failed</span>
+                        {% else %}
+                        <span class="px-2 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-700">{{ item.requested_by.email|default:'-' }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-700">{{ item.started_at|date:"Y-m-d H:i:s" }}</td>
+                    <td class="px-6 py-4 text-xs text-gray-600">
+                        {% if item.error_message %}
+                            {{ item.error_message|truncatechars:80 }}
+                        {% else %}
+                            v{{ item.result.module_version_before|default:'-' }} →
+                            {% if item.result.module_version_after %}
+                                v{{ item.result.module_version_after }}
+                            {% elif item.result.module_version_after_rollback %}
+                                v{{ item.result.module_version_after_rollback }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        {% if item.action == 'refresh' and item.status == 'success' and not item.is_reverted and not item.dry_run and item.module != 'users' %}
+                        <form method="post" class="inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="intent" value="rollback">
+                            <input type="hidden" name="operation_id" value="{{ item.id }}">
+                            <button type="submit" class="px-3 py-1.5 text-xs font-bold bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+                                Rollback
+                            </button>
+                        </form>
+                        {% elif item.is_reverted %}
+                        <span class="text-xs font-bold text-gray-500">Rolled back</span>
+                        {% else %}
+                        <span class="text-xs text-gray-400">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="px-6 py-8 text-center text-sm text-gray-500">No module refresh operations yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
