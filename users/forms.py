@@ -33,6 +33,41 @@ class UserSellCarForm(forms.ModelForm):
         '4-wheel drive': ('4wd', '4-Wheel Drive'),
     }
 
+    @staticmethod
+    def _preferred_catalog_choice_value(values):
+        normalized_values = sorted(
+            {
+                str(value).strip()
+                for value in values
+                if value and str(value).strip()
+            },
+            key=lambda value: (value.lower(), value)
+        )
+        if not normalized_values:
+            return ''
+        for value in normalized_values:
+            if value == value.title():
+                return value
+        for value in normalized_values:
+            if value.isupper():
+                return value
+        return normalized_values[0]
+
+    @staticmethod
+    def _build_choice_value_map(choices):
+        return {
+            str(choice_value).strip().casefold(): choice_value
+            for choice_value, _ in choices
+            if str(choice_value).strip()
+        }
+
+    def _normalize_choice_input(self, field_name, value):
+        normalized_value = str(value or '').strip()
+        if not normalized_value:
+            return normalized_value
+        choice_map = getattr(self, f'{field_name}_choice_value_map', {})
+        return choice_map.get(normalized_value.casefold(), normalized_value)
+
     class Meta:
         model = VehicleListing
         fields = [
@@ -65,6 +100,7 @@ class UserSellCarForm(forms.ModelForm):
             'vin',
             'description',
             'status',
+            'number_plate',
         ]
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'e.g., 2022 Toyota Corolla XLI'}),
@@ -96,6 +132,7 @@ class UserSellCarForm(forms.ModelForm):
             'vin': forms.TextInput(attrs={'class': 'form-input'}),
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 5}),
             'status': forms.Select(attrs={'class': 'form-input'}),
+            'number_plate': forms.TextInput(attrs={'class': 'form-input'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -182,12 +219,24 @@ class UserSellCarForm(forms.ModelForm):
             },
             reverse=True
         )
+        catalog_vehicle_type_values_by_key = {}
+        for item in catalog_items:
+            raw_vehicle_type = item.vehicle_type
+            if not raw_vehicle_type:
+                continue
+            normalized_vehicle_type = str(raw_vehicle_type).strip()
+            if not normalized_vehicle_type:
+                continue
+            catalog_vehicle_type_values_by_key.setdefault(normalized_vehicle_type.casefold(), []).append(normalized_vehicle_type)
+
         self.catalog_vehicle_type_values = sorted(
-            {
-                item.vehicle_type.strip()
-                for item in catalog_items
-                if item.vehicle_type and item.vehicle_type.strip()
-            },
+            filter(
+                None,
+                (
+                    self._preferred_catalog_choice_value(values)
+                    for values in catalog_vehicle_type_values_by_key.values()
+                ),
+            ),
             key=lambda value: value.lower()
         )
         self.catalog_trim_values = sorted(
@@ -390,6 +439,20 @@ class UserSellCarForm(forms.ModelForm):
             ]
         else:
             self.fields['condition'].choices = self.VEHICLE_TYPE_CHOICES
+        self.condition_choice_value_map = self._build_choice_value_map(self.fields['condition'].choices)
+        normalized_initial_condition = self._normalize_choice_input(
+            'condition',
+            self.initial.get('condition') or getattr(self.instance, 'condition', ''),
+        )
+        if normalized_initial_condition:
+            self.initial['condition'] = normalized_initial_condition
+        if self.is_bound:
+            raw_condition = self.data.get('condition', '')
+            normalized_condition = self._normalize_choice_input('condition', raw_condition)
+            if normalized_condition != raw_condition:
+                mutable_data = self.data.copy()
+                mutable_data['condition'] = normalized_condition
+                self.data = mutable_data
         self.fields['status'].choices = [
             (ListingStatus.DRAFT, 'Save'),
             (ListingStatus.PUBLISHED, 'Published'),
@@ -494,6 +557,16 @@ class UserSellCarForm(forms.ModelForm):
         if acceleration <= 0 or acceleration > 30:
             raise forms.ValidationError('Acceleration must be between 0.1 and 30 seconds.')
         return acceleration
+
+    def _post_clean(self):
+        super()._post_clean()
+        normalized_condition = self._normalize_choice_input('condition', self.data.get('condition', ''))
+        if not normalized_condition:
+            return
+        if self.fields['condition'].valid_value(normalized_condition) and 'condition' in self._errors:
+            del self._errors['condition']
+            self.cleaned_data['condition'] = normalized_condition
+            self.instance.condition = normalized_condition
 
     def clean(self):
         cleaned_data = super().clean()

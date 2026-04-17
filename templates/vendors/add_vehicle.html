@@ -447,6 +447,10 @@
                             <input type="text" id="vin_number" name="vin_number" value="{{ vehicle.vin_number|default:'' }}" class="form-input" required>
                         </div>
                         <div class="form-group">
+                            <label for="number_plate">Number Plate</label>
+                            <input type="text" id="number_plate" name="number_plate" value="{{ vehicle.number_plate|default:'' }}" class="form-input" placeholder="Enter number plate">
+                        </div>
+                        <div class="form-group">
                             <label for="sku">SKU *</label>
                             <input type="text" id="sku" name="sku" value="{{ vehicle.sku|default:'' }}" class="form-input" required>
                         </div>

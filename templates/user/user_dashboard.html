@@ -136,7 +136,7 @@
             <div class="stat-icon" style="color:black;"><i class="fas fa-shopping-cart"></i></div>
         </div>
         <span class="currency-symbol-top-right">{% vendor_currency_symbol %}</span>
-        <div class="stat-value">{% vendor_currency_value total_spent %}</div>
+        <div class="stat-value">{% vendor_currency_value total_spent from_currency=order.currency %}</div>
         <div class="stat-label">Total Spent</div>
         <div class="stat-trend"><i class="fas fa-arrow-up"></i> Lifetime</div>
     </div>
@@ -223,7 +223,7 @@
                             {% endfor %}
                         </td>
                         <td>{{ order.created_at|date:"M d" }}</td>
-                        <td>{% vendor_currency order.total_price %}</td>
+                        <td>{% vendor_currency_value order.total_price from_currency=order.currency %}</td>
                         <td><span class="status {{ order.status|lower }}">{{ order.get_status_display }}</span></td>
                     </tr>
                     {% empty %}

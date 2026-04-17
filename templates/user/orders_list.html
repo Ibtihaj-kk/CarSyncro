@@ -559,7 +559,7 @@
                             {{ order.get_status_display }}
                         </span>
                     </td>
-                    <td><span class="amount">{% vendor_currency_value order.total_price %}</span></td>
+                    <td><span class="amount">{% vendor_currency_value order.total_price from_currency=order.currency %}</span></td>
                     <td style="text-align:right;">
                         <div class="actions">
                             <button class="btn-action btn-track"
@@ -670,37 +670,37 @@
                     <tr>
                         <td>{{ item.part.name }}</td>
                         <td>{{ item.quantity }}</td>
-                        <td>{% vendor_currency_value order.part_price_val %}</td>
-                        <td style="text-align:right;">{% vendor_currency_value order.part_price_val %}</td>
+                        <td>{% vendor_currency_value item.price from_currency=order.currency %}</td>
+                        <td style="text-align:right;">{% vendor_currency_value item.total_price from_currency=order.currency %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
 
             <div class="invoice-total">
-                <div class="total-row"><span>Part Price:</span> <span>{% vendor_currency_value order.part_price_val %}</span>
+                <div class="total-row"><span>Part Price:</span> <span>{% vendor_currency_value order.part_price_val from_currency=order.currency %}</span>
                 </div>
 
                 {% if order.discount_amount_val > 0 %}
                 <div class="total-row" style="color:#dc3545;">
                     <span>Discount {% if order.discount_percentage %}({{ order.discount_percentage|floatformat:0 }}%){% endif %}:</span>
-                    <span>-{% vendor_currency_value order.discount_amount_val %}</span>
+                    <span>-{% vendor_currency_value order.discount_amount_val from_currency=order.currency %}</span>
                 </div>
                 {% endif %}
 
-                <div class="total-row"><span>Gross Price:</span> <span>{% vendor_currency_value order.gross_price_val %}</span></div>
+                <div class="total-row"><span>Gross Price:</span> <span>{% vendor_currency_value order.gross_price_val from_currency=order.currency %}</span></div>
 
                 <div class="total-row">
                     <span>VAT {% if order.tax_percentage > 0 %}({{ order.tax_percentage|floatformat:0 }}%){% endif %}:</span>
-                    <span>{% vendor_currency_value order.tax_amount|default:0 %}</span>
+                    <span>{% vendor_currency_value order.tax_amount|default:0 from_currency=order.currency %}</span>
                 </div>
 
                 {% if order.shipping_cost > 0 %}
-                <div class="total-row"><span>Shipping:</span> <span>{% vendor_currency_value order.shipping_cost %}</span>
+                <div class="total-row"><span>Shipping:</span> <span>{% vendor_currency_value order.shipping_cost from_currency=order.currency %}</span>
                 </div>
                 {% endif %}
 
-                <div class="total-row grand-total"><span>Invoice Value:</span> <span>{% vendor_currency_value order.total_price %}</span></div>
+                <div class="total-row grand-total"><span>Invoice Value:</span> <span>{% vendor_currency_value order.total_price from_currency=order.currency %}</span></div>
             </div>
 
             <div style="margin-top:30px; display:flex; gap:10px;">
@@ -808,7 +808,7 @@
                         <div style="font-weight:700; font-size:14px;">{{ item.part.name }}</div>
                         <div style="font-size:12px; color:#666;">Make: {{ item.part.brand.name|default:"N/A" }}</div>
                     </div>
-                    <div style="font-weight:700; font-size:14px;">{{ item.quantity }} x {% vendor_currency_value order.part_price_val %}
+                    <div style="font-weight:700; font-size:14px;">{{ item.quantity }} x {% vendor_currency_value item.price from_currency=order.currency %}
                     </div>
                 </div>
                 {% endfor %}
@@ -816,29 +816,29 @@
 
             <div style="display:flex; justify-content:flex-end;">
                 <div style="width:200px;">
-                    <div class="total-row"><span>Part Price:</span> <span>{% vendor_currency_value order.part_price_val %}</span></div>
+                    <div class="total-row"><span>Part Price:</span> <span>{% vendor_currency_value order.part_price_val from_currency=order.currency %}</span></div>
 
                     {% if order.discount_amount_val > 0 %}
                     <div class="total-row" style="color:#dc3545;">
                         <span>Discount {% if order.discount_percentage %}({{ order.discount_percentage|floatformat:0 }}%){% endif %}:</span>
-                        <span>-{% vendor_currency_value order.discount_amount_val %}</span>
+                        <span>-{% vendor_currency_value order.discount_amount_val from_currency=order.currency %}</span>
                     </div>
                     {% endif %}
 
-                    <div class="total-row"><span>Gross Price:</span> <span>{% vendor_currency_value order.gross_price_val %}</span></div>
+                    <div class="total-row"><span>Gross Price:</span> <span>{% vendor_currency_value order.gross_price_val from_currency=order.currency %}</span></div>
 
                     <div class="total-row">
                         <span>VAT {% if order.tax_percentage > 0 %}({{ order.tax_percentage|floatformat:0 }}%){% endif %}:</span>
-                        <span>{% vendor_currency_value order.tax_amount|default:0 %}</span>
+                        <span>{% vendor_currency_value order.tax_amount|default:0 from_currency=order.currency %}</span>
                     </div>
 
                     {% if order.shipping_cost > 0 %}
-                    <div class="total-row"><span>Shipping:</span> <span>{% vendor_currency_value order.shipping_cost|default:0 %}</span></div>
+                    <div class="total-row"><span>Shipping:</span> <span>{% vendor_currency_value order.shipping_cost|default:0 from_currency=order.currency %}</span></div>
                     {% endif %}
 
                     <div class="total-row"
                         style="font-weight:900; color:black; font-size:16px; margin-top:10px; padding-top:10px; border-top:1px solid #ddd;">
-                        <span>Total:</span> <span>{% vendor_currency_value order.total_price %}</span>
+                        <span>Total:</span> <span>{% vendor_currency_value order.total_price from_currency=order.currency %}</span>
                     </div>
                 </div>
             </div>

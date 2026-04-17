@@ -201,6 +201,7 @@ class VehicleListing(models.Model):
     vin_number = models.CharField(max_length=17, unique=True, help_text="Vehicle Identification Number")
     sku = models.CharField(max_length=100, unique=True, help_text="Stock Keeping Unit / Stock Number")
     name = models.CharField(max_length=255, help_text="Listing Title (e.g., 2024 Honda Civic Sport)")
+    number_plate = models.CharField(max_length=50, blank=True, null=True, help_text="Vehicle Number Plate")
     
     # Descriptions
     material_description = models.TextField(help_text="Description in English")

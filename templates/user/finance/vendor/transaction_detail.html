@@ -73,7 +73,7 @@
                             
                             <div class="flex justify-between items-center">
                                 <span class="text-xs text-gray-500">Transaction Value (Base)</span>
-                                <span class="text-sm font-bold text-gray-900">{% vendor_currency_value transaction.amount_base from_currency="USD" %}</span>
+                                <span class="text-sm font-bold text-gray-900">{% vendor_currency_value transaction.amount_base from_currency=transaction.currency %}</span>
                             </div>
                             
                             <div class="flex justify-between items-center">
@@ -96,7 +96,7 @@
                 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
                     <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
                         <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Order Amount</label>
-                        <p class="text-sm font-bold text-gray-900">{% vendor_currency_value consolidated_data.order_amount from_currency="USD" %}</p>
+                        <p class="text-sm font-bold text-gray-900">{% vendor_currency_value consolidated_data.order_amount from_currency=transaction.currency %}</p>
                     </div>
                     <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
                         <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Tax</label>
@@ -114,7 +114,7 @@
                     </div>
                     <div class="p-4 rounded-xl bg-gray-50 border border-gray-100">
                         <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Settled Amount</label>
-                        <p class="text-sm font-bold text-gray-900">{% vendor_currency_value consolidated_data.amount_settled from_currency="USD" %}</p>
+                        <p class="text-sm font-bold text-gray-900">{% vendor_currency_value consolidated_data.amount_settled from_currency=transaction.currency %}</p>
                     </div>
                     <div class="p-4 rounded-xl bg-black border border-black lg:col-span-1 col-span-2">
                         <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Order Reference</label>

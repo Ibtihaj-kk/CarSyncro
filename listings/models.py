@@ -146,6 +146,7 @@ class VehicleListing(models.Model):
     
     # Inventory Information
     stock_number = models.CharField(max_length=50, blank=True, null=True, help_text='Vehicle stock number')
+    number_plate = models.CharField(max_length=50, blank=True, null=True, help_text='Vehicle Number Plate')
     
     # Vehicle Status Badges
     is_luxury = models.BooleanField(default=False, help_text='Is this a luxury vehicle')

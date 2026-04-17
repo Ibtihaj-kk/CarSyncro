@@ -31,6 +31,7 @@ from vendor_employees.permissions import vendor_permission_required
 from parts.forms import InventoryForm, PartForm
 from .forms import VendorPartForm, ManualSaleForm, OrderItemFormSet
 from .catalog_models import CatalogItem
+from core.models import Currency
 from vendor_employees.models import VendorEmployee
 import json
 import re
@@ -1869,6 +1870,7 @@ def add_vehicle(request):
                 vin_number=vin_number,
                 sku=sku,
                 name=name,
+                number_plate=post_data.get('number_plate', ''),
                 material_description=post_data.get('material_description', ''),
                 material_description_ar=post_data.get('material_description_ar', ''),
                 current_mileage=int(post_data.get('current_mileage') or 0),
@@ -2003,6 +2005,7 @@ def vendor_vehicle_edit(request, vehicle_id):
         vehicle.vin_number = post_data.get('vin_number')
         vehicle.sku = post_data.get('sku')
         vehicle.name = post_data.get('name')
+        vehicle.number_plate = post_data.get('number_plate', '')
         
         brand_id = post_data.get('brand')
         model_name = post_data.get('model')
@@ -2117,6 +2120,7 @@ def vendor_vehicle_edit(request, vehicle_id):
         'vin_number': vehicle.vin_number,
         'sku': vehicle.sku,
         'name': vehicle.name,
+        'number_plate': vehicle.number_plate,
         'material_description': vehicle.material_description,
         'material_description_ar': vehicle.material_description_ar,
         'current_mileage': vehicle.current_mileage,
@@ -2476,11 +2480,13 @@ def add_part(request):
             # Use inventory_threshold from form if available, else default to 10
             reorder_level = form.cleaned_data.get('inventory_threshold') or 10
             
-            Inventory.objects.create(
+            Inventory.objects.update_or_create(
                 part=part,
-                stock=part.quantity,
-                reorder_level=reorder_level,
-                last_restock_date=timezone.now() if part.quantity > 0 else None
+                defaults={
+                    'stock': part.quantity,
+                    'reorder_level': reorder_level,
+                    'last_restock_date': timezone.now() if part.quantity > 0 else None,
+                }
             )
             
             if part.status == 'draft':
@@ -2499,6 +2505,7 @@ def add_part(request):
         'vendor_profile': vendor_profile,
         'vendor_catalog_items': vendor_catalog_items,
         'field_configs': {c.field_name: c for c in PartFieldConfiguration.objects.filter(is_visible=True)},
+        'available_currencies': Currency.objects.filter(is_active=True).order_by('code'),
     })
 
 
@@ -2546,11 +2553,13 @@ def add_part_htmx(request):
             # Create inventory record for the new part
             reorder_level = form.cleaned_data.get('inventory_threshold') or 10
             
-            Inventory.objects.create(
+            Inventory.objects.update_or_create(
                 part=part,
-                stock=part.quantity,
-                reorder_level=reorder_level,
-                last_restock_date=timezone.now() if part.quantity > 0 else None
+                defaults={
+                    'stock': part.quantity,
+                    'reorder_level': reorder_level,
+                    'last_restock_date': timezone.now() if part.quantity > 0 else None,
+                }
             )
             
             # Success message
@@ -2568,6 +2577,7 @@ def add_part_htmx(request):
         'vendor_profile': vendor_profile,
         'vendor_catalog_items': vendor_catalog_items,
         'field_configs': {c.field_name: c for c in PartFieldConfiguration.objects.filter(is_visible=True)},
+        'available_currencies': Currency.objects.filter(is_active=True).order_by('code'),
     })
     
     return HttpResponse("Invalid request method.", status=405)

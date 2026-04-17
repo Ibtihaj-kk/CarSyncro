@@ -85,9 +85,8 @@ class EmailVerificationHandler:
         if request:
             return request.build_absolute_uri(path)
         else:
-            # Fallback to settings or default
-            from django.conf import settings
-            base_url = getattr(settings, 'SITE_URL', 'http://localhost:8000')
+            from core.url_utils import get_site_url
+            base_url = get_site_url()
             return f"{base_url.rstrip('/')}{path}"
     
     def check_verification_expiry(self):

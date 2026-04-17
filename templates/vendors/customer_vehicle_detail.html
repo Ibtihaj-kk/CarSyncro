@@ -17,7 +17,7 @@
         <div><span class="text-xs font-bold text-gray-400 uppercase">Year</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.year|default:"--" }}</p></div>
         <div><span class="text-xs font-bold text-gray-400 uppercase">VIN</span><p class="text-sm font-mono text-gray-900 mt-1">{{ vehicle.vin|default:"--" }}</p></div>
         <div><span class="text-xs font-bold text-gray-400 uppercase">Vehicle Type</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.get_condition_display|default:"--" }}</p></div>
-        <div><span class="text-xs font-bold text-gray-400 uppercase">Status</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.get_status_display|default:vehicle.status|default:"--" }}</p></div>
+        <div><span class="text-xs font-bold text-gray-400 uppercase">Status</span><p class="text-sm font-bold text-gray-900 mt-1">{% if vehicle.status == 'draft' %}Stock{% else %}{{ vehicle.get_status_display|default:vehicle.status|default:"--" }}{% endif %}</p></div>
         <div><span class="text-xs font-bold text-gray-400 uppercase">Price</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.price|default:"--" }}</p></div>
         <div><span class="text-xs font-bold text-gray-400 uppercase">Mileage</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.kilometers|default:"--" }}</p></div>
         <div><span class="text-xs font-bold text-gray-400 uppercase">Fuel</span><p class="text-sm font-bold text-gray-900 mt-1">{{ vehicle.fuel_type|default:"--" }}</p></div>

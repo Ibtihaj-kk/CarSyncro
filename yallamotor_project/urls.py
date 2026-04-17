@@ -141,6 +141,7 @@ urlpatterns = [
     
     # Password Reset URLs
     path('accounts/password_reset/', auth_views.PasswordResetView.as_view(
+        subject_template_name='registration/password_reset_subject.txt',
         extra_email_context={'site_name': 'CarSyncro'}
     ), name='password_reset'),
     path('accounts/password_reset/done/', auth_views.PasswordResetDoneView.as_view(), name='password_reset_done'),

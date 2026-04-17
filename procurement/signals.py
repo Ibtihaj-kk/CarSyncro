@@ -242,7 +242,8 @@ def send_rfq_invitation_email(rfq, vendor):
         logger.warning(f"Cannot send RFQ invitation to vendor {vendor}: No user/email linked.")
         return
 
-    site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000')
+    from core.url_utils import get_site_url
+    site_url = get_site_url()
     context = {
         'vendor_name': vendor.name,
         'rfq_number': rfq.rfq_number,
@@ -291,7 +292,8 @@ def send_po_email(po):
         logger.warning(f"Cannot send PO {po.po_number} to vendor {vendor}: No user/email linked.")
         return
 
-    site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000')
+    from core.url_utils import get_site_url
+    site_url = get_site_url()
     context = {
         'vendor_name': vendor.name,
         'po_number': po.po_number,

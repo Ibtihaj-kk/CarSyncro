@@ -349,10 +349,14 @@ SIMPLE_JWT = {
 }
 
 # Frontend URL for email verification and password reset links
-FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:8000')
+# Set FRONTEND_URL and SITE_URL in your .env file for production.
+# Example: SITE_URL=https://carsyncro.com
+# The get_site_url() helper in core/url_utils.py resolves the correct URL
+# automatically so email links always point to the live server.
+FRONTEND_URL = os.environ.get('FRONTEND_URL', '')  # Empty = resolved at runtime
 
 # Site URL for email notifications and admin links
-SITE_URL = os.environ.get('SITE_URL', 'http://localhost:8000')
+SITE_URL = os.environ.get('SITE_URL', '')  # Empty = resolved at runtime by get_site_url()
 
 # CORS Configuration
 CORS_ALLOWED_ORIGINS = [

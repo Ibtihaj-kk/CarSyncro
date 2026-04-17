@@ -1,9 +1,11 @@
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from business_partners.catalog_models import CatalogItem
 from business_partners.models import BusinessPartner
 from parts.models import City, Country
+from users.forms import UserSellCarForm
 from users.models import User
 from parts.models import Brand as MasterBrand
 from vehicles.models import Brand, FuelType, TransmissionType, VehicleCategory
@@ -127,3 +129,82 @@ class SellMyCarCatalogDependencyTests(TestCase):
         self.assertTrue(FuelType.objects.filter(name="Petrol", is_active=True).exists())
         self.assertTrue(TransmissionType.objects.filter(name="Automatic", is_active=True).exists())
         self.assertTrue(VehicleCategory.objects.filter(name="Passenger Vehicles", is_active=True).exists())
+
+    def test_sell_my_car_form_accepts_vehicle_type_case_insensitively(self):
+        CatalogItem.objects.create(
+            vendor=self.vendor,
+            category=None,
+            vehicle_type="sedan",
+            make="Toyota",
+            model="Corolla",
+            year=2024,
+            trim="XLI",
+            engine="1.8L",
+            part_number="TOY-COR-2024-LOWER",
+            description="Toyota Corolla lowercase vehicle type catalog item",
+            attribute_options={
+                "vehicle_category": "Passenger Vehicles",
+                "doors": "4",
+                "fuel_type": "Petrol",
+                "transmission_type": "Automatic",
+                "drivetrain_td": "FWD",
+            },
+        )
+        initial_form = UserSellCarForm()
+        toyota_brand = Brand.objects.get(name="Toyota")
+        corolla_model = initial_form.fields["model"].queryset.get(name="Corolla")
+        fuel_type = initial_form.fields["fuel_type"].queryset.get(name="Petrol")
+        transmission_type = initial_form.fields["transmission"].queryset.get(name="Automatic")
+        form = UserSellCarForm(
+            data={
+                "title": "2024 Toyota Corolla XLI",
+                "make": str(toyota_brand.id),
+                "model": str(corolla_model.id),
+                "trim": "XLI",
+                "year": "2024",
+                "condition": "sedan",
+                "body_type": str(initial_form.fields["body_type"].queryset.get(name="Passenger Vehicles").id),
+                "doors": "4",
+                "exterior_color": "White",
+                "interior_color": "Black",
+                "kilometers": "1500",
+                "fuel_type": str(fuel_type.id),
+                "transmission": str(transmission_type.id),
+                "engine_type": "1.8L",
+                "drivetrain": "fwd",
+                "price": "95000",
+                "location_city": "Dubai",
+                "location_country": "AE",
+                "description": "Single owner vehicle in excellent condition.",
+                "status": "draft",
+            }
+        )
+
+        self.assertEqual(list(form.fields["condition"].choices), [("", "Select Vehicle Type"), ("Sedan", "Sedan")])
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["condition"], "Sedan")
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class PasswordResetFlowTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="reset@example.com",
+            password="ResetPass123!",
+            first_name="Reset",
+            last_name="User",
+            is_active=True,
+        )
+
+    def test_password_reset_request_sends_email(self):
+        response = self.client.post(
+            reverse("password_reset"),
+            data={"email": self.user.email},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertEqual(mail.outbox[0].subject, "Reset your CarSyncro password")
+        self.assertIn("/accounts/reset/", mail.outbox[0].body)

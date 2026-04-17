@@ -252,6 +252,71 @@
                 {% endwith %}
             </div>
 
+            <!-- Parts Catalog Lookup: Model / Year / Trim / Engine -->
+            <div class="mt-6 pt-5 border-t border-gray-100">
+                <div class="flex justify-between items-center mb-3">
+                    <label class="block text-sm font-bold text-gray-700 uppercase flex items-center gap-2">
+                        <i class="fas fa-car text-gray-400"></i> Vehicle Catalog Lookup
+                    </label>
+                    <button type="button" id="clear-catalog-filters"
+                        class="text-xs text-gray-500 font-medium hover:text-black flex items-center gap-1 transition">
+                        <i class="fas fa-times-circle"></i> Clear
+                    </button>
+                </div>
+                <p class="text-xs text-gray-400 mb-4 italic">Filter by vehicle to find and auto-fill a matching part number from your catalog.</p>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                    <!-- Model -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Model</label>
+                        <select id="catalog-filter-model" disabled
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-black bg-white disabled:opacity-50">
+                            <option value="">Select Make First</option>
+                        </select>
+                    </div>
+
+                    <!-- Year -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Year</label>
+                        <select id="catalog-filter-year" disabled
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-black bg-white disabled:opacity-50">
+                            <option value="">Select Model First</option>
+                        </select>
+                    </div>
+
+                    <!-- Trim -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Trim</label>
+                        <select id="catalog-filter-trim" disabled
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-black bg-white disabled:opacity-50">
+                            <option value="">Select Year First</option>
+                        </select>
+                    </div>
+
+                    <!-- Engine -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Engine</label>
+                        <select id="catalog-filter-engine" disabled
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-black bg-white disabled:opacity-50">
+                            <option value="">Select Trim First</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Matched Parts -->
+                <div id="catalog-matches-container" class="mt-3 hidden">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+                        <i class="fas fa-list mr-1"></i> Matching Parts (<span id="catalog-matches-count">0</span>)
+                    </label>
+                    <div id="catalog-matches-list"
+                        class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-56 overflow-y-auto border border-gray-200 rounded-xl p-3 bg-white">
+                    </div>
+                </div>
+                <div id="catalog-no-match" class="mt-3 hidden text-sm text-gray-400 italic text-center py-3">
+                    <i class="fas fa-search mr-1"></i> No parts found for the selected filters.
+                </div>
+            </div>
+
             <!-- Pricing & Classification Section -->
             <div class="mt-8 pt-6 border-t border-gray-100">
                 <label class="block text-sm font-bold text-gray-700 uppercase mb-3">Purchase Price</label>
@@ -1045,15 +1110,6 @@
             {% endif %}
             {% endwith %}
 
-            <!-- Vehicle Compatibility Section Placeholder -->
-            <div class="opacity-50">
-                <div class="flex justify-between items-center mb-4">
-                    <label class="block text-sm font-bold text-gray-700 uppercase">Compatible Vehicles</label>
-                    <button type="button" class="text-sm text-blue-600 font-bold hover:underline" disabled><i
-                            class="fas fa-plus mr-1"></i> Add Vehicle</button>
-                </div>
-                <p class="text-sm text-gray-500 italic">Vehicle compatibility features are coming soon.</p>
-            </div>
         </div>
     </div>
 
@@ -1143,7 +1199,186 @@
         document.body.addEventListener('htmx:afterSwap', function () {
             bindProfitMarginEvents();
             bindPlantLocationEvents();
+            initCatalogFilters();
         });
+
+        // ==========================================
+        // CATALOG FILTER (General Info Tab)
+        // ==========================================
+        function initCatalogFilters() {
+            var items = (function() {
+                var el = document.getElementById('vendor-catalog-items');
+                if (!el) return [];
+                try { return JSON.parse(el.textContent || '[]'); } catch(e) { return []; }
+            })();
+            if (!items.length) return;
+
+            // Make is driven by the existing brand dropdown (id_brand)
+            var makeEl   = document.getElementById('id_brand');
+            var modelEl  = document.getElementById('catalog-filter-model');
+            var yearEl   = document.getElementById('catalog-filter-year');
+            var trimEl   = document.getElementById('catalog-filter-trim');
+            var engineEl = document.getElementById('catalog-filter-engine');
+            var clearBtn = document.getElementById('clear-catalog-filters');
+            if (!modelEl) return;
+
+            if (modelEl.dataset.catalogFilterBound === '1') return;
+            modelEl.dataset.catalogFilterBound = '1';
+
+            function unique(arr) {
+                return Array.from(new Set(arr.filter(Boolean))).sort();
+            }
+
+            function getFiltered(make, model, year, trim) {
+                return items.filter(function(i) {
+                    var iMake = (i.make || '').toLowerCase();
+                    var sMake = (make || '').toLowerCase();
+                    return (!make   || iMake === sMake) &&
+                           (!model  || (i.model  || '') === model) &&
+                           (!year   || String(i.year || '') === String(year)) &&
+                           (!trim   || (i.trim   || '') === trim);
+                });
+            }
+
+            function populateSelect(el, values, placeholder, enabled) {
+                if (!el) return;
+                el.innerHTML = '<option value="">' + placeholder + '</option>';
+                values.forEach(function(v) {
+                    var opt = document.createElement('option');
+                    opt.value = v; opt.textContent = v;
+                    el.appendChild(opt);
+                });
+                el.disabled = !enabled;
+            }
+
+            function renderMatches(matched) {
+                var container = document.getElementById('catalog-matches-container');
+                var list      = document.getElementById('catalog-matches-list');
+                var count     = document.getElementById('catalog-matches-count');
+                var noMatch   = document.getElementById('catalog-no-match');
+                var partsEl   = document.querySelector('[name="parts_number"]');
+                if (!container) return;
+
+                if (!matched.length) {
+                    container.classList.add('hidden');
+                    noMatch && noMatch.classList.remove('hidden');
+                    return;
+                }
+                noMatch && noMatch.classList.add('hidden');
+                container.classList.remove('hidden');
+                if (count) count.textContent = matched.length;
+                if (!list) return;
+
+                list.innerHTML = '';
+                matched.forEach(function(item) {
+                    var card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = 'text-left px-3 py-2.5 rounded-lg border border-gray-200 hover:border-black hover:bg-gray-50 transition group flex items-start gap-3';
+                    card.innerHTML =
+                        '<div class="w-6 h-6 rounded-full bg-gray-100 group-hover:bg-black flex items-center justify-center flex-shrink-0 mt-0.5 transition">' +
+                            '<i class="fas fa-tag text-gray-400 group-hover:text-white text-xs transition"></i>' +
+                        '</div>' +
+                        '<div>' +
+                            '<p class="text-sm font-bold text-gray-900">' + item.part_number + '</p>' +
+                            '<p class="text-xs text-gray-500 mt-0.5">' + (item.description || '') + '</p>' +
+                        '</div>';
+                    card.addEventListener('click', function() {
+                        if (partsEl) {
+                            partsEl.value = item.part_number;
+                            partsEl.dispatchEvent(new Event('change', { bubbles: true }));
+                            partsEl.dispatchEvent(new Event('input',  { bubbles: true }));
+                        }
+                        list.querySelectorAll('button').forEach(function(b) { b.classList.remove('border-black', 'bg-gray-50'); });
+                        card.classList.add('border-black', 'bg-gray-50');
+                    });
+                    list.appendChild(card);
+                });
+            }
+
+            function getMakeText() {
+                // Get the brand name text from the selected option (not the ID)
+                if (!makeEl) return '';
+                var selected = makeEl.options && makeEl.selectedIndex >= 0 ? makeEl.options[makeEl.selectedIndex] : null;
+                return selected ? (selected.textContent || '').trim() : '';
+            }
+
+            function updateMatches() {
+                var make   = getMakeText();
+                var model  = modelEl ? modelEl.value : '';
+                var year   = yearEl  ? yearEl.value  : '';
+                var trim   = trimEl  ? trimEl.value  : '';
+                var engine = engineEl ? engineEl.value : '';
+                var container = document.getElementById('catalog-matches-container');
+                var noMatch   = document.getElementById('catalog-no-match');
+                if (!make) {
+                    container && container.classList.add('hidden');
+                    noMatch  && noMatch.classList.add('hidden');
+                    return;
+                }
+                var matched = getFiltered(make, model, year, trim).filter(function(i) {
+                    return !engine || (i.engine || '') === engine;
+                });
+                renderMatches(matched);
+            }
+
+            // Listen to Make (brand) changes
+            if (makeEl) {
+                makeEl.addEventListener('change', function() {
+                    var make     = getMakeText();
+                    var filtered = getFiltered(make, '', '', '');
+                    populateSelect(modelEl, unique(filtered.map(function(i){ return i.model; })), make ? 'All Models' : 'Select Make First', !!make);
+                    populateSelect(yearEl,   [], 'Select Model First', false);
+                    populateSelect(trimEl,   [], 'Select Year First',  false);
+                    populateSelect(engineEl, [], 'Select Trim First',  false);
+                    updateMatches();
+                });
+            }
+
+            modelEl && modelEl.addEventListener('change', function() {
+                var make     = getMakeText();
+                var model    = this.value;
+                var filtered = getFiltered(make, model, '', '');
+                populateSelect(yearEl, unique(filtered.map(function(i){ return String(i.year || ''); })).filter(Boolean), model ? 'All Years' : 'Select Model First', !!model);
+                populateSelect(trimEl,   [], 'Select Year First',  false);
+                populateSelect(engineEl, [], 'Select Trim First',  false);
+                updateMatches();
+            });
+
+            yearEl && yearEl.addEventListener('change', function() {
+                var make     = getMakeText();
+                var model    = modelEl ? modelEl.value : '';
+                var year     = this.value;
+                var filtered = getFiltered(make, model, year, '');
+                populateSelect(trimEl, unique(filtered.map(function(i){ return i.trim; })), year ? 'All Trims' : 'Select Year First', !!year);
+                populateSelect(engineEl, [], 'Select Trim First', false);
+                updateMatches();
+            });
+
+            trimEl && trimEl.addEventListener('change', function() {
+                var make     = getMakeText();
+                var model    = modelEl ? modelEl.value : '';
+                var year     = yearEl  ? yearEl.value  : '';
+                var trim     = this.value;
+                var filtered = getFiltered(make, model, year, trim);
+                populateSelect(engineEl, unique(filtered.map(function(i){ return i.engine; })), trim ? 'All Engines' : 'Select Trim First', !!trim);
+                updateMatches();
+            });
+
+            engineEl && engineEl.addEventListener('change', updateMatches);
+
+            clearBtn && clearBtn.addEventListener('click', function() {
+                populateSelect(modelEl,  [], 'Select Make First',  false);
+                populateSelect(yearEl,   [], 'Select Model First', false);
+                populateSelect(trimEl,   [], 'Select Year First',  false);
+                populateSelect(engineEl, [], 'Select Trim First',  false);
+                var container = document.getElementById('catalog-matches-container');
+                var noMatch   = document.getElementById('catalog-no-match');
+                container && container.classList.add('hidden');
+                noMatch  && noMatch.classList.add('hidden');
+            });
+        }
+
+        initCatalogFilters();
     </script>
 
 </form>

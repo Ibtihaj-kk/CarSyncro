@@ -535,9 +535,9 @@ class VendorManualPurchaseCreateView(VendorPermissionMixin, CreateView):
                                 try:
                                     # Use send_email directly with high priority to force immediate sending
                                     from core.email_service.orchestrator import send_email
-                                    from django.conf import settings
+                                    from core.url_utils import get_site_url
                                     
-                                    site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000')
+                                    site_url = get_site_url(request=self.request)
                                     
                                     context = {
                                         'vendor_name': supplier_name,

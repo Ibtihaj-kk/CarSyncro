@@ -9,8 +9,8 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.conf import settings
 from django.urls import reverse
-from django.contrib.sites.models import Site
 from django.utils.html import strip_tags
+from core.url_utils import get_site_url
 
 logger = logging.getLogger('email_notifications')
 
@@ -27,11 +27,7 @@ class VendorApplicationEmailService:
     
     def _get_site_domain(self):
         """Get the current site domain for URL generation."""
-        try:
-            site = Site.objects.get_current()
-            return f"https://{site.domain}"
-        except:
-            return getattr(settings, 'FRONTEND_URL', 'https://corporatedock.com')
+        return get_site_url()
     
     def _get_base_context(self, application):
         """Get base context variables used in all email templates."""
@@ -209,7 +205,7 @@ class VendorApplicationEmailService:
             'application_id': application.application_id,
             'submission_date': application.created_at,
             'applicant_email': application.user.email,
-            'review_url': f"{settings.SITE_URL}/admin/business-partners/review/{application.application_id}/",
+            'review_url': f"{get_site_url()}/admin/business-partners/review/{application.application_id}/",
         }
         
         subject = f"New Vendor Application: {application.company_name}"

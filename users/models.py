@@ -79,6 +79,7 @@ class User(AbstractUser):
     email_verification_sent_at = models.DateTimeField(null=True, blank=True)
     date_joined = models.DateTimeField(auto_now_add=True)
     last_login = models.DateTimeField(auto_now=True)
+    verification_window_extended_until = models.DateTimeField(null=True, blank=True)
     
     # 2FA fields
     is_2fa_enabled = models.BooleanField(default=False)
@@ -133,6 +134,17 @@ class User(AbstractUser):
     REQUIRED_FIELDS = []
 
     objects = UserManager()
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            try:
+                old_user = __class__.objects.get(pk=self.pk)
+                if not old_user.is_active and self.is_active and not self.is_verified:
+                    # Account reactivated while unverified: grant 1 extra day
+                    self.verification_window_extended_until = timezone.now() + timezone.timedelta(days=1)
+            except type(self).DoesNotExist:
+                pass
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.email
@@ -293,19 +305,23 @@ class User(AbstractUser):
         # Vendor employees do not.
         return not self.is_vendor_employee
 
+    def get_verification_deadline(self):
+        """Get the absolute datetime when verification expires."""
+        if self.verification_window_extended_until:
+            return self.verification_window_extended_until
+        return self.date_joined + timezone.timedelta(days=3)
+
     def is_verification_deadline_passed(self):
         """Check if the 3-day verification deadline has passed."""
         if self.is_verified or not self.requires_email_verification:
             return False
-        deadline = self.date_joined + timezone.timedelta(days=3)
-        return timezone.now() > deadline
+        return timezone.now() > self.get_verification_deadline()
 
     def get_verification_days_left(self):
         """Get number of days left for verification."""
         if self.is_verified or not self.requires_email_verification:
             return 0
-        deadline = self.date_joined + timezone.timedelta(days=3)
-        remaining = deadline - timezone.now()
+        remaining = self.get_verification_deadline() - timezone.now()
         return max(0, remaining.days)
 
     def is_suspension_expired(self):

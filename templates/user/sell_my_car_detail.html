@@ -19,7 +19,7 @@
 <div class="dashboard-card">
     <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;">
         <div><strong>Price:</strong> {{ listing.price }}</div>
-        <div><strong>Status:</strong> {{ listing.status|title }}</div>
+        <div><strong>Status:</strong> {% if listing.status == 'draft' %}Stock{% else %}{{ listing.get_status_display|default:listing.status|default:"--" }}{% endif %}</div>
         <div><strong>Year:</strong> {{ listing.year }}</div>
         <div><strong>Mileage:</strong> {{ listing.kilometers }} km</div>
         <div><strong>Make:</strong> {{ listing.make }}</div>

@@ -6,28 +6,25 @@ import logging
 
 logger = logging.getLogger('email_notifications')
 
-def send_verification_email(user, new_user=False):
+def send_verification_email(user, new_user=False, request=None):
     print(f"the new user is {new_user}")
     """Send verification email to the user using centralized email service."""
     # Skip if user doesn't require email verification (e.g., vendor employees)
     if not getattr(user, 'requires_email_verification', True):
         return None
 
+    from core.url_utils import build_absolute_url
     # Build absolute URL using reverse and request or SITE_URL
     try:
         path = reverse('users:verify-email', kwargs={'token': user.email_verification_token})
-        # Check if FRONTEND_URL ends with slash to avoid double slash
-        frontend_url = settings.FRONTEND_URL.rstrip('/')
-        verification_url = f"{frontend_url}{path}"
+        if request:
+            verification_url = request.build_absolute_uri(path)
+        else:
+            verification_url = build_absolute_url(path)
     except Exception:
-        # Fallback
-        frontend_url = settings.FRONTEND_URL.rstrip('/')
-        verification_url = f"{frontend_url}/api/users/verify-email/{user.email_verification_token}/"
-    
-    # Try using SITE_URL if verification_url contains localhost and we are not in debug
-    if not settings.DEBUG and 'localhost' in verification_url:
-        site_url = getattr(settings, 'SITE_URL', 'https://carsyncro.com').rstrip('/')
-        verification_url = verification_url.replace(frontend_url, site_url)
+        verification_url = build_absolute_url(
+            f"/api/users/verify-email/{user.email_verification_token}/"
+        )
         
     try:
         from core.email_service.orchestrator import send_email
