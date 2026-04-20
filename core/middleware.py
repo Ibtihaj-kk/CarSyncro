@@ -99,16 +99,32 @@ def _get_accept_language_country_iso2(request):
 
 
 def _ipapi_currency_lookup(ip):
+    """
+    Lookup currency based on IP address.
+    CRITICAL FIX: Reduced timeout and added fallback to prevent blocking requests.
+    """
+    import logging
+    logger = logging.getLogger('core.middleware')
+    
     try:
-        resp = requests.get(f"https://ipapi.co/{ip}/json/", timeout=(0.75, 1.5))
+        # Reduced timeout: 0.5s connect, 1s read (total max 1.5s)
+        resp = requests.get(f"https://ipapi.co/{ip}/json/", timeout=(0.5, 1.0))
         if resp.status_code != 200:
+            logger.warning(f"IP API returned status {resp.status_code} for IP {ip}")
             return None
         data = resp.json() or {}
         currency = _normalize_allowed_currency_code(data.get("currency"))
         country = (data.get("country") or "").strip().upper()
         country = country if len(country) == 2 else None
         return {"currency": currency, "country": country}
-    except Exception:
+    except requests.exceptions.Timeout:
+        logger.warning(f"IP API timeout for IP {ip} - using fallback")
+        return None
+    except requests.exceptions.RequestException as e:
+        logger.warning(f"IP API request failed for IP {ip}: {e}")
+        return None
+    except Exception as e:
+        logger.error(f"Unexpected error in IP API lookup for IP {ip}: {e}")
         return None
 
 

@@ -28,7 +28,11 @@ User = get_user_model()
 
 from parts.models import Order, OrderItem, OrderStatusHistory, OrderShipping, OrderDiscount, VendorOrderItemStatus, Part
 from procurement.models import PurchaseOrder
-from .models import BusinessPartner, VendorProfile
+from .selectors import (
+    runtime_user_is_logistics_for_vendor,
+    vendor_order_item_queryset_for_runtime_user,
+    vendor_order_queryset_for_runtime_user,
+)
 from .decorators import vendor_required
 from vendor_employees.utils import get_vendor_context
 from vendor_employees.permissions import VendorPermissionRequiredMixin, vendor_permission_required
@@ -52,15 +56,8 @@ class VendorOrderListView(VendorPermissionRequiredMixin, ListView):
         if not vendor_partner:
             return []
         
-        # Base filters for Orders
-        from vendor_employees.utils import apply_location_filter
-        qs = Order.objects.filter(items__part__vendor=vendor_partner).exclude(status='created')
-        qs = apply_location_filter(user, qs, part_field_prefix='items__part').distinct()
-
-        # Check for Logistics role restriction
-        from vendor_employees.models import VendorEmployee
-        employee = VendorEmployee.objects.filter(user=user, vendor=vendor_partner, is_active=True).select_related('role').first()
-        is_logistics = employee and employee.role and employee.role.name == 'Logistics'
+        qs = vendor_order_queryset_for_runtime_user(user, vendor_partner)
+        is_logistics = runtime_user_is_logistics_for_vendor(user, vendor_partner)
         
         if is_logistics:
             qs = qs.filter(is_manual_sale=False)
@@ -170,18 +167,8 @@ class VendorOrderListView(VendorPermissionRequiredMixin, ListView):
             context['business_partner'] = vendor_partner
             context['vendor_profile'] = getattr(vendor_partner, 'vendor_profile', None)
             
-            # Base queryset for stats
-            from vendor_employees.utils import apply_location_filter
-            base_qs = Order.objects.filter(items__part__vendor=vendor_partner).exclude(status='created')
-            base_qs = apply_location_filter(self.request.user, base_qs, part_field_prefix='items__part').distinct()
-            
-            # Check for Logistics role restriction
-            from vendor_employees.models import VendorEmployee
-            employee = VendorEmployee.objects.filter(user=self.request.user, vendor=vendor_partner, is_active=True).select_related('role').first()
-            is_logistics = employee and employee.role and employee.role.name == 'Logistics'
-
-            if is_logistics:
-                base_qs = base_qs.filter(is_manual_sale=False)
+            base_qs = vendor_order_queryset_for_runtime_user(self.request.user, vendor_partner)
+            is_logistics = runtime_user_is_logistics_for_vendor(self.request.user, vendor_partner)
 
             context['total_orders'] = base_qs.count()
             
@@ -208,9 +195,7 @@ class VendorOrderListView(VendorPermissionRequiredMixin, ListView):
                 part__vendor=vendor_partner,
                 order__status__in=['delivered', 'shipped']
             )
-            
-            # Location-based filtering for vendor employees
-            revenue_qs = apply_location_filter(self.request.user, revenue_qs, part_field_prefix='part')
+            revenue_qs = vendor_order_item_queryset_for_runtime_user(self.request.user, vendor_partner, revenue_qs)
             
             if is_logistics:
                 revenue_qs = revenue_qs.filter(order__is_manual_sale=False)
@@ -249,10 +234,11 @@ class VendorOrderListView(VendorPermissionRequiredMixin, ListView):
                             
                             # Calculate only for this vendor's items
                             vendor_items = order.items.filter(part__vendor=vendor_partner)
-                            
-                            # Filter by location for vendor employees
-                            from vendor_employees.utils import apply_location_filter
-                            vendor_items = apply_location_filter(self.request.user, vendor_items, part_field_prefix='part')
+                            vendor_items = vendor_order_item_queryset_for_runtime_user(
+                                self.request.user,
+                                vendor_partner,
+                                vendor_items,
+                            )
                             
                             for item in vendor_items:
                                 # Safe check for part/vendor existence
@@ -309,19 +295,16 @@ class VendorOrderDetailView(VendorPermissionRequiredMixin, DetailView):
         if not vendor_partner:
             raise PermissionDenied("You don't have vendor access.")
         
-        # Check if this order contains parts from this vendor
-        # We check existence efficiently
-        from vendor_employees.utils import apply_location_filter
-        item_qs = order.items.filter(part__vendor=vendor_partner)
-        item_qs = apply_location_filter(user, item_qs, part_field_prefix='part')
+        item_qs = vendor_order_item_queryset_for_runtime_user(
+            user,
+            vendor_partner,
+            order.items.filter(part__vendor=vendor_partner),
+        )
         
         if not item_qs.exists():
             raise PermissionDenied("This order doesn't contain any of your parts for your assigned locations.")
         
-        # Check for Logistics role restriction
-        from vendor_employees.models import VendorEmployee
-        employee = VendorEmployee.objects.filter(user=user, vendor=vendor_partner, is_active=True).select_related('role').first()
-        if employee and employee.role and employee.role.name == 'Logistics':
+        if runtime_user_is_logistics_for_vendor(user, vendor_partner):
             if order.is_manual_sale:
                 raise PermissionDenied("Logistics role cannot access Retail Orders.")
 
@@ -341,11 +324,11 @@ class VendorOrderDetailView(VendorPermissionRequiredMixin, DetailView):
         )
 
         # Get vendor's items with optimized queries
-        from vendor_employees.utils import apply_location_filter
-        vendor_items = self.object.items.filter(part__vendor=vendor_partner)
-        vendor_items = apply_location_filter(self.request.user, vendor_items, part_field_prefix='part')
-        
-        vendor_items = vendor_items.select_related(
+        vendor_items = vendor_order_item_queryset_for_runtime_user(
+            self.request.user,
+            vendor_partner,
+            self.object.items.filter(part__vendor=vendor_partner),
+        ).select_related(
             'part', 'part__brand', 'part__category'
         ).prefetch_related(
             status_prefetch

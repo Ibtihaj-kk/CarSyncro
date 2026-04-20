@@ -38,7 +38,24 @@ import logging
 logger = logging.getLogger(__name__)
 
 from .models import BusinessPartner, VendorProfile, ReorderNotification
+from .analytics import (
+    allocate_vendor_ratio_amounts,
+    build_merged_vendor_payouts,
+    build_vendor_dashboard_recent_transactions,
+    build_vendor_ledger_rows,
+    build_vendor_tax_detail_row_usd,
+    get_vendor_pending_processing_count,
+    get_vendor_last_payout_snapshot,
+    sum_order_items_total_usd,
+    sync_legacy_vendor_balance,
+)
 from .permissions import get_vendor_profile, vendor_required
+from .selectors import (
+    runtime_user_is_logistics_for_vendor,
+    vendor_part_queryset_for_runtime_user,
+    vendor_reorder_notification_queryset_for_runtime_user,
+    vendor_visible_order_item_queryset_for_runtime_user,
+)
 from vendor_employees.permissions import vendor_permission_required
 from vendor_employees.utils import get_vendor_context
 
@@ -234,11 +251,7 @@ def vendor_dashboard(request):
             remaining_time = deadline - now
 
     # Get parts statistics
-    parts_queryset = Part.objects.filter(vendor=business_partner)
-    
-    # Location-based filtering for vendor employees
-    from vendor_employees.utils import apply_location_filter
-    parts_queryset = apply_location_filter(request.user, parts_queryset)
+    parts_queryset = vendor_part_queryset_for_runtime_user(request.user, business_partner)
 
     total_parts = parts_queryset.count()
     active_parts = parts_queryset.filter(is_active=True).count()
@@ -315,9 +328,7 @@ def vendor_dashboard(request):
         health_status = 'Poor'
     
     # Get recent reorder notifications
-    from vendor_employees.utils import apply_location_filter
-    notifications_queryset = ReorderNotification.objects.filter(vendor=business_partner)
-    notifications_queryset = apply_location_filter(request.user, notifications_queryset, part_field_prefix='part')
+    notifications_queryset = vendor_reorder_notification_queryset_for_runtime_user(request.user, business_partner)
 
     recent_notifications = notifications_queryset.filter(
         status__in=['pending', 'acknowledged']
@@ -362,15 +373,11 @@ def vendor_dashboard(request):
         part__vendor=business_partner,
         order__status__in=['confirmed', 'processing', 'shipped', 'delivered']
     )
-    
-    # Check for Logistics role restriction
-    from vendor_employees.models import VendorEmployee
-    employee = VendorEmployee.objects.filter(user=request.user, vendor=business_partner, is_active=True).select_related('role').first()
-    if employee and employee.role and employee.role.name == 'Logistics':
-        vendor_order_items = vendor_order_items.filter(order__is_manual_sale=False)
-    
-    # Location-based filtering for vendor employees (Orders and Sales)
-    vendor_order_items = apply_location_filter(request.user, vendor_order_items, part_field_prefix='part')
+    vendor_order_items = vendor_visible_order_item_queryset_for_runtime_user(
+        request.user,
+        business_partner,
+        queryset=vendor_order_items,
+    )
     
     # Create filtered queryset for realized sales (delivered & paid)
     completed_vendor_order_items = vendor_order_items.filter(
@@ -497,6 +504,7 @@ def vendor_dashboard(request):
 
     # Customer Stats
     User = get_user_model()
+    from vendor_employees.utils import apply_location_filter
     customers_queryset = User.objects.filter(
         orders__items__part__vendor=business_partner
     )
@@ -535,7 +543,7 @@ def vendor_dashboard(request):
     ).distinct()
     
     # Check for Logistics role restriction
-    if employee and employee.role and employee.role.name == 'Logistics':
+    if runtime_user_is_logistics_for_vendor(request.user, business_partner):
         orders_last_30_days = orders_last_30_days.filter(is_manual_sale=False)
 
     # Filter orders for tax calculation by employee location
@@ -547,15 +555,21 @@ def vendor_dashboard(request):
         item_filters = Q(order_id=order_info['id'], part__vendor=business_partner)
         
         # Apply location filtering to items
-        item_qs = OrderItem.objects.filter(item_filters)
-        item_qs = apply_location_filter(request.user, item_qs, part_field_prefix='part')
+        item_qs = vendor_visible_order_item_queryset_for_runtime_user(
+            request.user,
+            business_partner,
+            queryset=OrderItem.objects.filter(item_filters),
+        )
         
         vendor_total = item_qs.aggregate(total=Sum(F('quantity') * F('price')))['total'] or Decimal('0.00')
         
         order_total = order_info['total_price'] or Decimal('0.00')
-        if order_total > 0:
-            ratio = vendor_total / order_total
-            tax_payable += (order_info['tax_amount'] or Decimal('0.00')) * ratio
+        allocated_tax, _ = allocate_vendor_ratio_amounts(
+            order_total=order_total,
+            vendor_total=vendor_total,
+            tax_amount=order_info['tax_amount'] or Decimal('0.00'),
+        )
+        tax_payable += allocated_tax
 
     # Profile completion percentage
     profile_completion_percentage = vendor_profile.get_profile_completion_percentage()
@@ -645,47 +659,10 @@ def vendor_finance_dashboard(request):
     except Exception:
         pass
 
-    # Get or create legacy vendor balance for backward compatibility
-    vendor_balance, created = VendorBalance.objects.get_or_create(
-        vendor=business_partner,
-        defaults={
-            'current_balance': Decimal('0.00'),
-            'pending_balance': Decimal('0.00'),
-            'total_earned': Decimal('0.00'),
-            'total_paid': Decimal('0.00')
-        }
+    vendor_balance, legacy_total_earned, pending_clearance_amount = sync_legacy_vendor_balance(
+        business_partner,
+        wallet,
     )
-
-    # Recalculate Legacy Balances to prevent double-counting
-    order_item_ct = ContentType.objects.get_for_model(OrderItem)
-    
-    legacy_total_earned = OrderItem.objects.filter(
-        part__vendor=business_partner,
-        order__status='delivered'
-    ).exclude(
-        id__in=Transaction.objects.filter(
-            reference_content_type=order_item_ct,
-            destination_wallet=wallet
-        ).values_list('reference_id', flat=True)
-    ).aggregate(
-        total=Sum(F('price') * F('quantity'))
-    )['total'] or Decimal('0.00')
-
-    pending_clearance_amount = OrderItem.objects.filter(
-        part__vendor=business_partner,
-        order__status__in=['confirmed', 'processing', 'shipped']
-    ).exclude(
-        id__in=Transaction.objects.filter(
-            reference_content_type=order_item_ct,
-            destination_wallet=wallet
-        ).values_list('reference_id', flat=True)
-    ).aggregate(
-        total=Sum(F('price') * F('quantity'))
-    )['total'] or Decimal('0.00')
-
-    vendor_balance.total_earned = legacy_total_earned
-    vendor_balance.pending_balance = pending_clearance_amount
-    vendor_balance.update_balance()
 
     now = timezone.now()
     last_30_days = now - timedelta(days=30)
@@ -785,11 +762,14 @@ def vendor_finance_dashboard(request):
             part__vendor=business_partner
         ).aggregate(total=Sum(F('quantity') * F('price')))['total'] or Decimal('0.00')
         
-        order_total = order_info['total_price'] or Decimal('0.00')
-        if order_total > 0:
-            ratio = vendor_total / order_total
-            tax_payable += (order_info['tax_amount'] or Decimal('0.00')) * ratio
-            shipping_cost += (order_info['shipping_cost'] or Decimal('0.00')) * ratio
+        allocated_tax, allocated_shipping = allocate_vendor_ratio_amounts(
+            order_total=order_info['total_price'] or Decimal('0.00'),
+            vendor_total=vendor_total,
+            tax_amount=order_info['tax_amount'] or Decimal('0.00'),
+            shipping_amount=order_info['shipping_cost'] or Decimal('0.00'),
+        )
+        tax_payable += allocated_tax
+        shipping_cost += allocated_shipping
 
     # Calculate Procurement totals (B2B)
     procurement_cash_received = Decimal('0.00')
@@ -821,161 +801,15 @@ def vendor_finance_dashboard(request):
         Q(source_wallet=wallet) | Q(destination_wallet=wallet)
     ).order_by('-created_at')[:30] # Fetch more to allow for consolidation
 
-    # Group order-related transactions to match the requested UI columns
-    consolidated_transactions = []
-    processed_items = set()
-    settlement_groups = {}
-
-    item_ct = ContentType.objects.get_for_model(OrderItem)
-
-    for tx in raw_transactions:
-        # Helper to convert if needed
-        def to_wallet_currency(val_usd, is_native=False, exchange_rate=None):
-            if is_native: return Decimal(str(val_usd))
-            if not val_usd: return Decimal('0.00')
-            if wallet.currency == 'USD': return Decimal(str(val_usd))
-            rate = exchange_rate or tx.exchange_rate
-            if rate and rate > 0:
-                return (Decimal(str(val_usd)) * rate).quantize(Decimal('0.01'))
-            return Decimal(str(val_usd))
-
-        # Check if it's an order-related transaction (PAYMENT or COMMISSION)
-        if tx.transaction_type in ['PAYMENT', 'COMMISSION'] and tx.reference_id and tx.reference_content_type == item_ct:
-            item_id = tx.reference_id
-            if item_id in processed_items:
-                continue
-            
-            # Find both PAYMENT and COMMISSION for this specific item
-            item_txs = Transaction.objects.filter(
-                reference_content_type=item_ct,
-                reference_id=item_id
-            )
-            
-            payment_tx = item_txs.filter(transaction_type='PAYMENT').first()
-            commission_tx = item_txs.filter(transaction_type='COMMISSION').first()
-            
-            # Extract values
-            order_num = tx.order_number or "N/A"
-            date = tx.created_at
-            
-            # Settlement Amount (what vendor actually gets) - already in wallet currency
-            amount_settled = payment_tx.amount_display if payment_tx else Decimal('0.00')
-            
-            # Commission and Tax (usually in COMMISSION transaction metadata)
-            commission_val = Decimal('0.00')
-            tax_val = Decimal('0.00')
-            discount_val = Decimal('0.00')
-            
-            if commission_tx:
-                meta = commission_tx.metadata or {}
-                is_native = meta.get('is_native_price', False)
-                rate = commission_tx.exchange_rate
-                
-                try:
-                    raw_comm = meta.get('commission', '0.00')
-                    raw_tax = meta.get('tax', '0.00')
-                    raw_discount = meta.get('discount', '0.00')
-                    commission_val = to_wallet_currency(raw_comm, is_native, rate)
-                    tax_val = to_wallet_currency(raw_tax, is_native, rate)
-                    discount_val = to_wallet_currency(raw_discount, is_native, rate)
-                except (ValueError, TypeError):
-                    pass
-
-            # If tax is still 0, check PAYMENT txn (VAT registered case or fallback)
-            if tax_val == 0 and payment_tx:
-                meta = payment_tx.metadata or {}
-                if 'tax' in meta:
-                     try:
-                        raw_tax = meta.get('tax', '0.00')
-                        # Use payment tx exchange rate for consistency
-                        tax_val = to_wallet_currency(raw_tax, meta.get('is_native_price', False), payment_tx.exchange_rate)
-                     except: pass
-                if discount_val == 0 and 'discount' in meta:
-                     try:
-                        raw_discount = meta.get('discount', '0.00')
-                        discount_val = to_wallet_currency(raw_discount, meta.get('is_native_price', False), payment_tx.exchange_rate)
-                     except: pass
-            
-            # Fallback: Look up OrderItem directly (for legacy transactions)
-            if tax_val == 0 and tx.reference_content_type == item_ct and tx.reference_id:
-                 try:
-                     item = OrderItem.objects.filter(id=tx.reference_id).first()
-                     if item:
-                         raw_tax_amount = item.tax_amount
-                         
-                         is_native_item = False
-                         if hasattr(item, 'original_currency_code') and item.original_currency_code == wallet.currency:
-                             is_native_item = True
-                             
-                         # Use current transaction rate for conversion
-                         tax_val = to_wallet_currency(raw_tax_amount, is_native_item, tx.exchange_rate)
-                 except Exception:
-                     pass
-            
-            # Order Amount
-            order_amount = 'N/A'
-            if isinstance(amount_settled, Decimal) and isinstance(commission_val, Decimal):
-                order_amount = amount_settled + commission_val
-                # Check VAT status from metadata
-                meta = (payment_tx.metadata if payment_tx else {}) or {}
-                is_vat_reg = meta.get('is_vat_registered', False)
-                if not is_vat_reg and isinstance(tax_val, Decimal):
-                    order_amount += tax_val
-
-            order_group_key = (
-                (payment_tx.metadata if payment_tx else {}).get('order_id')
-                or (commission_tx.metadata if commission_tx else {}).get('order_id')
-                or tx.metadata.get('order_id')
-                or order_num
-            )
-            group = settlement_groups.setdefault(
-                str(order_group_key),
-                {
-                    'id': payment_tx.id if payment_tx else tx.id,
-                    'order_number': order_num,
-                    'date': date,
-                    'order_amount': Decimal('0.00'),
-                    'tax': Decimal('0.00'),
-                    'discount': Decimal('0.00'),
-                    'commission': Decimal('0.00'),
-                    'amount_settled': Decimal('0.00'),
-                    'status': tx.status,
-                    'is_settlement': True,
-                }
-            )
-            if date > group['date']:
-                group['date'] = date
-            group['order_amount'] += order_amount if isinstance(order_amount, Decimal) else Decimal('0.00')
-            group['tax'] += tax_val
-            group['discount'] += discount_val
-            group['commission'] += -commission_val
-            group['amount_settled'] += amount_settled
-            processed_items.add(item_id)
-        else:
-            # Other transaction types (Payouts, Refunds, etc.)
-            consolidated_transactions.append({
-                'id': tx.id,
-                'order_number': tx.order_number or 'N/A',
-                'date': tx.created_at,
-                'order_amount': tx.amount_display if tx.transaction_type == 'REFUND' else Decimal('0.00'),
-                'tax': Decimal('0.00'),
-                'discount': Decimal('0.00'),
-                'commission': Decimal('0.00'),
-                'amount_settled': tx.amount_display if tx.destination_wallet == wallet else -tx.amount_display,
-                'status': tx.status,
-                'is_settlement': False,
-                'type_display': tx.get_transaction_type_display()
-            })
-
-    consolidated_transactions.extend(settlement_groups.values())
-    consolidated_transactions.sort(key=lambda item: item['date'], reverse=True)
+    consolidated_transactions = build_vendor_dashboard_recent_transactions(
+        wallet=wallet,
+        raw_transactions=raw_transactions,
+    )
     recent_transactions = consolidated_transactions[:20]
 
     escrow_entries = wallet.escrow_entries.filter(is_released=False).order_by('release_date')
 
-    pending_processing_count = base_orders.filter(
-        status__in=['confirmed', 'processing']
-    ).count()
+    pending_processing_count = get_vendor_pending_processing_count(request.user, business_partner)
 
     available_balance = wallet.available_balance or Decimal('0.00')
     escrow_balance = wallet.escrow_balance or Decimal('0.00')
@@ -1097,21 +931,13 @@ def vendor_settlement_statements(request):
             'status_display': batch.get_status_display(),
         })
 
-    pending_processing_count = 0
-    try:
-        pending_processing_count = Order.objects.filter(
-            items__part__vendor=business_partner,
-            status__in=['confirmed', 'processing']
-        ).distinct().count()
-    except Exception:
-        pending_processing_count = 0
-
+    pending_processing_count = get_vendor_pending_processing_count(request.user, business_partner)
     context = {
         'vendor_profile': vendor_profile,
         'business_partner': business_partner,
         'is_approved': vendor_profile.is_approved,
         'years': years,
-        'months': available_months,
+        'available_months': available_months,
         'selected_year': selected_year,
         'selected_month': selected_month,
         'statements': statements,
@@ -1231,38 +1057,10 @@ def vendor_payout_tracking(request):
     ).order_by('-created_at')
 
     # Normalize and merge payouts for display
-    merged_payouts = []
-    
-    # Add legacy payouts
-    for lp in legacy_payouts_qs:
-        merged_payouts.append({
-            'id': lp.id,
-            'date': lp.payment_date or lp.processed_at or lp.created_at,
-            'reference': lp.payment_reference,
-            'amount': lp.net_amount,
-            'method': lp.get_payment_method_display(),
-            'status': lp.status,
-            'status_display': lp.get_status_display(),
-            'is_unified': False,
-            'notes': lp.notes
-        })
-        
-    # Add unified payouts
-    for ut in new_payouts_qs:
-        merged_payouts.append({
-            'id': ut.id,
-            'date': ut.created_at,
-            'reference': f"TRX-{ut.id}",
-            'amount': ut.amount_base,
-            'method': ut.metadata.get('payment_method', 'Wallet Transfer'),
-            'status': 'completed', # Unified transactions in this list are assumed completed
-            'status_display': 'Completed',
-            'is_unified': True,
-            'notes': ut.metadata.get('reason', 'Payout')
-        })
-        
-    # Sort merged list by date descending
-    merged_payouts.sort(key=lambda x: x['date'], reverse=True)
+    merged_payouts = build_merged_vendor_payouts(
+        legacy_payouts_qs=legacy_payouts_qs,
+        unified_payouts_qs=new_payouts_qs,
+    )
     
     last_payout = legacy_payouts_qs.filter(status=PaymentStatus.COMPLETED).order_by(
         '-payment_date',
@@ -1273,15 +1071,10 @@ def vendor_payout_tracking(request):
     # Check if there's a newer payout in Transactions
     last_new_payout = new_payouts_qs.first()
     
-    last_payout_amount = Decimal('0.00')
-    last_payout_date = None
-    
-    if last_new_payout and (not last_payout or last_new_payout.created_at > (last_payout.payment_date or last_payout.processed_at or last_payout.created_at)):
-        last_payout_amount = last_new_payout.amount_base
-        last_payout_date = last_new_payout.created_at
-    elif last_payout:
-        last_payout_amount = last_payout.net_amount
-        last_payout_date = last_payout.payment_date or last_payout.processed_at or last_payout.created_at
+    last_payout_amount, last_payout_date = get_vendor_last_payout_snapshot(
+        legacy_completed_payout=last_payout,
+        latest_unified_payout=last_new_payout,
+    )
 
     pending_statuses = [PaymentStatus.PENDING, PaymentStatus.PROCESSING]
     pending_payments = list(
@@ -1320,15 +1113,7 @@ def vendor_payout_tracking(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    pending_processing_count = 0
-    try:
-        from parts.models import Order
-        pending_processing_count = Order.objects.filter(
-            items__part__vendor=business_partner,
-            status__in=['confirmed', 'processing']
-        ).distinct().count()
-    except Exception:
-        pending_processing_count = 0
+    pending_processing_count = get_vendor_pending_processing_count(request.user, business_partner)
 
     context = {
         'vendor_profile': vendor_profile,
@@ -1644,29 +1429,18 @@ def vendor_tax_summary(request):
         if vendor_total_usd <= 0:
             continue
         
-        # Determine tax share (in USD)
-        # If vendor is the only one in the order, they take the full tax
-        if order.vendor_count == 1:
-            vendor_share_tax_usd = order_tax_usd
-        else:
-            # Proportional calculation for multi-vendor orders using USD values
-            if order_total_usd > 0:
-                ratio = vendor_total_usd / order_total_usd
-                vendor_share_tax_usd = order_tax_usd * ratio
-            else:
-                vendor_share_tax_usd = Decimal('0.00')
-        
+        order_tax_detail, vendor_share_tax_usd = build_vendor_tax_detail_row_usd(
+            order=order,
+            order_total_usd=order_total_usd,
+            order_tax_usd=order_tax_usd,
+            vendor_total_usd=vendor_total_usd,
+            full_tax_for_single_vendor=(order.vendor_count == 1),
+        )
+        if not order_tax_detail:
+            continue
+
         sales_tax_payable += vendor_share_tax_usd
-        
-        order_tax_details.append({
-            'id': order.id,
-            'order_number': order.order_number,
-            'created_at': order.created_at,
-            'total_price': order_total_usd,      # USD for template
-            'tax_amount': order_tax_usd,         # USD for template
-            'vendor_items_total': vendor_total_usd, # USD
-            'vendor_share_tax': vendor_share_tax_usd, # USD for template
-        })
+        order_tax_details.append(order_tax_detail)
 
     # Pagination
     paginator = Paginator(order_tax_details, 10)  # 10 items per page
@@ -1689,14 +1463,7 @@ def vendor_tax_summary(request):
     tax_certificate_file = tax_certificate_doc.file if tax_certificate_doc else None
     vat_certificate_file = getattr(vendor_profile, 'vat_certificate', None)
 
-    pending_processing_count = 0
-    try:
-        pending_processing_count = Order.objects.filter(
-            items__part__vendor=business_partner,
-            status__in=['confirmed', 'processing']
-        ).distinct().count()
-    except Exception:
-        pending_processing_count = 0
+    pending_processing_count = get_vendor_pending_processing_count(request.user, business_partner)
 
     context = {
         'vendor_profile': vendor_profile,
@@ -1772,31 +1539,10 @@ def vendor_finance_ledger(request):
         defaults={'currency': 'USD'}
     )
 
-    # Get or create legacy balance
-    vendor_balance, created = VendorBalance.objects.get_or_create(
-        vendor=business_partner,
-        defaults={'current_balance': Decimal('0.00'), 'total_earned': Decimal('0.00'), 'total_paid': Decimal('0.00')}
+    vendor_balance, legacy_total_earned, _ = sync_legacy_vendor_balance(
+        business_partner,
+        wallet,
     )
-
-    # Recalculate Legacy Total Earned (Delivered Orders NOT in Unified Transactions)
-    # This prevents double-counting of earnings that have already been migrated to the unified system.
-    order_item_ct = ContentType.objects.get_for_model(OrderItem)
-    
-    legacy_total_earned = OrderItem.objects.filter(
-        part__vendor=business_partner,
-        order__status='delivered'
-    ).exclude(
-        id__in=Transaction.objects.filter(
-            reference_content_type=order_item_ct,
-            destination_wallet=wallet
-        ).values_list('reference_id', flat=True)
-    ).aggregate(
-        total=Sum(F('price') * F('quantity'))
-    )['total'] or Decimal('0.00')
-
-    # Update legacy balance object for this request
-    vendor_balance.total_earned = legacy_total_earned
-    vendor_balance.update_balance()
 
     # Get legacy payouts
     legacy_payouts = VendorPayment.objects.filter(
@@ -1809,77 +1555,20 @@ def vendor_finance_ledger(request):
         Q(source_wallet=wallet) | Q(destination_wallet=wallet)
     ).order_by('created_at')
 
-    ledger_rows = []
-    running_balance = Decimal('0.00')
-    
-    # 1. Add Legacy Opening Balance (if any)
-    # If total_earned > 0 but we don't have individual transaction records, 
-    # we can show a "Legacy Earnings" entry.
-    if vendor_balance.total_earned > 0:
-        running_balance += vendor_balance.total_earned
-        ledger_rows.append({
-            'date': vendor_balance.created_at or business_partner.created_at,
-            'type': 'legacy_earnings',
-            'label': 'Legacy Earnings',
-            'description': 'Historical earnings from legacy system',
-            'debit': None,
-            'credit': vendor_balance.total_earned,
-            'balance': running_balance,
-            'reference': "LEGACY-EARN"
-        })
-
-    # 2. Add Legacy Payouts
-    for lp in legacy_payouts:
-        debit = lp.net_amount
-        running_balance -= debit
-        ledger_rows.append({
-            'date': lp.payment_date or lp.processed_at or lp.created_at,
-            'type': 'payout',
-            'label': 'Legacy Payout',
-            'description': lp.notes or f"Payout ({lp.get_payment_method_display()})",
-            'debit': debit,
-            'credit': None,
-            'balance': running_balance,
-            'reference': lp.payment_reference
-        })
-
-    # 3. Add Unified Transactions
-    for tx in transactions_qs:
-        is_credit = tx.destination_wallet == wallet
-        credit = tx.amount_base if is_credit else Decimal('0.00')
-        debit = tx.amount_base if not is_credit else Decimal('0.00')
-        
-        running_balance += credit
-        running_balance -= debit
-        
-        ledger_rows.append({
-            'date': tx.created_at,
-            'type': tx.transaction_type.lower(),
-            'label': tx.get_transaction_type_display(),
-            'description': tx.metadata.get('reason') or tx.get_transaction_type_display(),
-            'debit': debit if debit > 0 else None,
-            'credit': credit if credit > 0 else None,
-            'balance': running_balance,
-            'reference': f"TRX-{tx.id}",
-            'tax': tx.metadata.get('tax', '0.00'),
-            'discount': tx.metadata.get('discount', '0.00')
-        })
-
+    ledger_rows = build_vendor_ledger_rows(
+        business_partner=business_partner,
+        wallet=wallet,
+        vendor_balance=vendor_balance,
+        legacy_payouts=legacy_payouts,
+        transactions_qs=transactions_qs,
+    )
     ledger_rows.reverse()  # Show newest first
 
     paginator = Paginator(ledger_rows, 25)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    pending_processing_count = 0
-    try:
-        from parts.models import Order
-        pending_processing_count = Order.objects.filter(
-            items__part__vendor=business_partner,
-            status__in=['confirmed', 'processing']
-        ).distinct().count()
-    except Exception:
-        pending_processing_count = 0
+    pending_processing_count = get_vendor_pending_processing_count(request.user, business_partner)
 
     context = {
         'vendor_profile': vendor_profile,
@@ -1915,30 +1604,10 @@ def vendor_finance_ledger_export_csv(request):
         defaults={'currency': 'USD'}
     )
 
-    # Get or create legacy balance
-    vendor_balance, created = VendorBalance.objects.get_or_create(
-        vendor=business_partner,
-        defaults={'current_balance': Decimal('0.00'), 'total_earned': Decimal('0.00'), 'total_paid': Decimal('0.00')}
+    vendor_balance, legacy_total_earned, _ = sync_legacy_vendor_balance(
+        business_partner,
+        wallet,
     )
-
-    # Recalculate Legacy Total Earned (Delivered Orders NOT in Unified Transactions)
-    order_item_ct = ContentType.objects.get_for_model(OrderItem)
-    
-    legacy_total_earned = OrderItem.objects.filter(
-        part__vendor=business_partner,
-        order__status='delivered'
-    ).exclude(
-        id__in=Transaction.objects.filter(
-            reference_content_type=order_item_ct,
-            destination_wallet=wallet
-        ).values_list('reference_id', flat=True)
-    ).aggregate(
-        total=Sum(F('price') * F('quantity'))
-    )['total'] or Decimal('0.00')
-
-    # Update legacy balance object for this request
-    vendor_balance.total_earned = legacy_total_earned
-    vendor_balance.update_balance()
 
     # Get legacy payouts
     legacy_payouts = VendorPayment.objects.filter(
@@ -1957,52 +1626,22 @@ def vendor_finance_ledger_export_csv(request):
     writer = csv.writer(response)
     writer.writerow(['Date', 'Reference', 'Type', 'Description', 'Debit', 'Credit', 'Balance'])
 
-    running_balance = Decimal('0.00')
-
-    # 1. Add Legacy Opening Balance (if any)
-    if vendor_balance.total_earned > 0:
-        running_balance += vendor_balance.total_earned
+    ledger_rows = build_vendor_ledger_rows(
+        business_partner=business_partner,
+        wallet=wallet,
+        vendor_balance=vendor_balance,
+        legacy_payouts=legacy_payouts,
+        transactions_qs=transactions_qs,
+    )
+    for row in ledger_rows:
         writer.writerow([
-            (vendor_balance.created_at or business_partner.created_at).isoformat(),
-            "LEGACY-EARN",
-            "Legacy Earnings",
-            "Historical earnings from legacy system",
-            '',
-            str(vendor_balance.total_earned),
-            str(running_balance)
-        ])
-
-    # 2. Add Legacy Payouts
-    for lp in legacy_payouts:
-        debit = lp.net_amount
-        running_balance -= debit
-        writer.writerow([
-            (lp.payment_date or lp.processed_at or lp.created_at).isoformat(),
-            lp.payment_reference,
-            "Legacy Payout",
-            lp.notes or f"Payout ({lp.get_payment_method_display()})",
-            str(debit),
-            '',
-            str(running_balance)
-        ])
-
-    # 3. Add Unified Transactions
-    for tx in transactions_qs:
-        is_credit = tx.destination_wallet == wallet
-        credit = tx.amount_base if is_credit else Decimal('0.00')
-        debit = tx.amount_base if not is_credit else Decimal('0.00')
-        
-        running_balance += credit
-        running_balance -= debit
-        
-        writer.writerow([
-            tx.created_at.isoformat(),
-            f"TRX-{tx.id}",
-            tx.get_transaction_type_display(),
-            tx.metadata.get('reason') or tx.get_transaction_type_display(),
-            str(debit) if debit > 0 else '',
-            str(credit) if credit > 0 else '',
-            str(running_balance),
+            row['date'].isoformat(),
+            row['reference'],
+            row['label'],
+            row['description'],
+            str(row['debit']) if row['debit'] is not None else '',
+            str(row['credit']) if row['credit'] is not None else '',
+            str(row['balance']),
         ])
 
     return response
@@ -2097,15 +1736,7 @@ def vendor_bank_setup(request):
         messages.success(request, 'Bank details saved.')
         return redirect('business_partners:vendor_bank_setup')
 
-    pending_processing_count = 0
-    try:
-        from parts.models import Order
-        pending_processing_count = Order.objects.filter(
-            items__part__vendor=vendor_profile.business_partner,
-            status__in=['confirmed', 'processing']
-        ).distinct().count()
-    except Exception:
-        pending_processing_count = 0
+    pending_processing_count = get_vendor_pending_processing_count(request.user, vendor_profile.business_partner)
 
     context = {
         'vendor_profile': vendor_profile,
@@ -2149,50 +1780,10 @@ def vendor_earnings(request):
         defaults={'currency': vendor_profile.preferred_currency or 'USD'}
     )
 
-    # Get or create legacy vendor balance for backward compatibility
-    vendor_balance, created = VendorBalance.objects.get_or_create(
-        vendor=business_partner,
-        defaults={
-            'current_balance': Decimal('0.00'),
-            'pending_balance': Decimal('0.00'),
-            'total_earned': Decimal('0.00'),
-            'total_paid': Decimal('0.00')
-        }
+    vendor_balance, legacy_total_earned, pending_clearance_amount = sync_legacy_vendor_balance(
+        business_partner,
+        wallet,
     )
-    
-    # Recalculate Legacy Total Earned (Delivered Orders NOT in Unified Transactions)
-    order_item_ct = ContentType.objects.get_for_model(OrderItem)
-    
-    legacy_total_earned = OrderItem.objects.filter(
-        part__vendor=business_partner,
-        order__status='delivered'
-    ).exclude(
-        id__in=Transaction.objects.filter(
-            reference_content_type=order_item_ct,
-            destination_wallet=wallet
-        ).values_list('reference_id', flat=True)
-    ).aggregate(
-        total=Sum(F('price') * F('quantity'))
-    )['total'] or Decimal('0.00')
-
-    # Calculate Pending Clearance (Orders confirmed/processing/shipped but not yet delivered)
-    # Only for orders NOT in Unified Transactions
-    pending_clearance_amount = OrderItem.objects.filter(
-        part__vendor=business_partner,
-        order__status__in=['confirmed', 'processing', 'shipped']
-    ).exclude(
-        id__in=Transaction.objects.filter(
-            reference_content_type=order_item_ct,
-            destination_wallet=wallet
-        ).values_list('reference_id', flat=True)
-    ).aggregate(
-        total=Sum(F('price') * F('quantity'))
-    )['total'] or Decimal('0.00')
-
-    # Update Legacy Vendor Balance
-    vendor_balance.total_earned = legacy_total_earned
-    vendor_balance.pending_balance = pending_clearance_amount
-    vendor_balance.update_balance() 
     
     # Get recent transactions (Combined legacy and unified)
     legacy_payments = VendorPayment.objects.filter(
@@ -2321,63 +1912,11 @@ def vendor_invoices(request):
         items__part__vendor=business_partner
     ).distinct().order_by('-created_at')
 
-    try:
-        from core.models import ExchangeRate
-        from decimal import Decimal as D
-    except Exception:
-        ExchangeRate = None
-        D = Decimal
-
-    def _unit_price_usd(order_item):
-        original_currency_code = (getattr(order_item, 'original_currency_code', None) or getattr(order_item.part, 'original_currency', None) or 'USD').upper()
-        if getattr(order_item, 'vendor_currency_amount', None):
-            vendor_amount = order_item.vendor_currency_amount
-            if getattr(order_item, 'locked_exchange_rate', None):
-                if original_currency_code == 'USD':
-                    return vendor_amount
-                return vendor_amount * order_item.locked_exchange_rate
-            if original_currency_code == 'USD':
-                return vendor_amount
-            if ExchangeRate:
-                return vendor_amount * D(str(ExchangeRate.get_current_rate(original_currency_code, 'USD')))
-            return order_item.price
-
-        if original_currency_code == 'USD':
-            return order_item.part.standard_price
-        if ExchangeRate:
-            return order_item.part.standard_price * D(str(ExchangeRate.get_current_rate(original_currency_code, 'USD')))
-        return order_item.price
-
-    def _tax_rate(order_item):
-        from parts.views import _get_country_standard_tax_rate, _get_item_tax_rate
-        
-        # Try to get country code from order's shipping info
-        country_code = None
-        shipping_info = getattr(order_item.order, 'shipping_info', None)
-        if shipping_info and getattr(shipping_info, 'city', None):
-            try:
-                country_code = shipping_info.city.country.code
-            except Exception:
-                pass
-        
-        country_standard_rate = _get_country_standard_tax_rate(country_code)
-        return _get_item_tax_rate(order_item.part, country_standard_rate, dest_country_code=country_code)
-
-    def _sum_items_usd(items_qs):
-        total = Decimal('0.00')
-        for item in items_qs:
-            line_subtotal = (_unit_price_usd(item) or Decimal('0.00')) * item.quantity
-            item_tax = getattr(item, 'tax_amount', None)
-            if item_tax is None:
-                item_tax = line_subtotal * _tax_rate(item)
-            total += line_subtotal + item_tax
-        return total
-    
     # --- Statistics ---
     
     # Total Due: Orders that are not paid yet (payment_status != completed)
     # This might be simplistic, but it's a starting point.
-    total_due = _sum_items_usd(
+    total_due = sum_order_items_total_usd(
         OrderItem.objects.filter(
             part__vendor=business_partner
         ).exclude(order__payment_status='completed').select_related('part')
@@ -2385,7 +1924,7 @@ def vendor_invoices(request):
     
     # Paid (This Month): Orders paid in the current month
     today = timezone.now()
-    paid_this_month = _sum_items_usd(
+    paid_this_month = sum_order_items_total_usd(
         OrderItem.objects.filter(
             part__vendor=business_partner,
             order__payment_status='completed',
@@ -2397,7 +1936,7 @@ def vendor_invoices(request):
     # Overdue: For now, let's assume 'failed' payments or pending for > 30 days are "overdue"
     # Or just use a placeholder if business logic is not defined
     overdue_date = today - timedelta(days=30)
-    overdue_amount = _sum_items_usd(
+    overdue_amount = sum_order_items_total_usd(
         OrderItem.objects.filter(
             part__vendor=business_partner,
             order__payment_status='pending',
@@ -2441,7 +1980,7 @@ def vendor_invoices(request):
     page_obj = paginator.get_page(page_number)
 
     for invoice in page_obj:
-        invoice.calculated_vendor_total = _sum_items_usd(
+        invoice.calculated_vendor_total = sum_order_items_total_usd(
             OrderItem.objects.filter(
                 order=invoice,
                 part__vendor=business_partner

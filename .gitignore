@@ -15,9 +15,6 @@ media/
 # Ignore temporary files
 tmp/
 
-# Ignore environment variables
-.env
-
 # Ignore Docker files
 docker-compose.yml
 

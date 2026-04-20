@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.db import models
 
 from .models import VendorApplication, BusinessPartner
-from .workflow_engine import VendorWorkflowAuditLog, VendorComplianceCheck
+from .workflow_engine import VendorComplianceCheck, VendorStatus, VendorWorkflowAuditLog
 
 User = get_user_model()
 
@@ -142,7 +142,7 @@ class VendorSearchForm(forms.Form):
         required=False,
         choices=[('', 'All Statuses')] + [
             (status.value, status.name.replace('_', ' ').title()) 
-            for status in VendorWorkflowState.VendorStatus
+            for status in VendorStatus
         ],
         widget=forms.Select(attrs={'class': 'form-select'}),
         label="Status"

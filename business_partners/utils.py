@@ -1,4 +1,8 @@
-from .models import VendorProfile, BusinessPartner, CustomerProfile
+from .selectors import (
+    get_business_partner_for_user as select_business_partner_for_user,
+    get_customer_profile_for_user,
+    get_vendor_profile_for_user,
+)
 
 
 COUNTRY_TO_CURRENCY = {
@@ -49,21 +53,7 @@ def get_business_partner_for_user(user, status=None, role_type=None):
     If status is provided, filters by that status.
     If role_type is provided, filters by that role type.
     """
-    if not user or not user.is_authenticated:
-        return None
-    
-    try:
-        query = BusinessPartner.objects.filter(user=user)
-        if status:
-            if isinstance(status, (list, tuple)):
-                query = query.filter(status__in=status)
-            else:
-                query = query.filter(status=status)
-        if role_type:
-            query = query.filter(roles__role_type=role_type)
-        return query.first()
-    except Exception:
-        return None
+    return select_business_partner_for_user(user, status=status, role_type=role_type)
 
 
 def get_vendor_profile(user):
@@ -72,50 +62,14 @@ def get_vendor_profile(user):
     Returns None if no vendor profile exists.
     Handles multiple BusinessPartner records by returning the first vendor.
     """
-    try:
-        # Get all business partners for this user that have vendor role
-        # We include 'pending' status for unapproved vendors
-        business_partners = BusinessPartner.objects.filter(
-            user=user,
-            status__in=['active', 'pending'],
-            roles__role_type='vendor'
-        ).distinct()
-        
-        if not business_partners.exists():
-            return None
-            
-        # Return the vendor profile for the first vendor business partner
-        business_partner = business_partners.first()
-        return getattr(business_partner, 'vendor_profile', None)
-    except Exception:
-        return None
+    return get_vendor_profile_for_user(user, status=('active', 'pending'))
 
 
 def get_customer_profile(user):
     """
     Get the customer profile for a given user.
     """
-    if not user.is_authenticated:
-        return None
-        
-    try:
-        # Get all business partners for this user that are active customers
-        business_partners = BusinessPartner.objects.filter(
-            user=user,
-            status='active',
-            roles__role_type='customer'
-        ).distinct()
-        
-        if not business_partners.exists():
-            return None
-            
-        # Return the customer profile for the first active customer business partner
-        business_partner = business_partners.first()
-        if hasattr(business_partner, 'customer_profile'):
-            return business_partner.customer_profile
-        return None
-    except Exception:
-        return None
+    return get_customer_profile_for_user(user, status='active')
 
 
 def get_user_currency(user, request=None):

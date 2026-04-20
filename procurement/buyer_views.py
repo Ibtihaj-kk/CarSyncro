@@ -20,6 +20,7 @@ from .forms import PurchaseRequisitionForm, PRItemFormSet, RFQCreateForm, Manual
 from .mixins import BuyerPermissionRequiredMixin
 from business_partners.utils import get_user_currency
 from business_partners.models import BusinessPartner, VendorProfile, BusinessPartnerRole, ContactInfo, Address
+from business_partners.partner_services import provision_vendor_partner
 from business_partners.document_models import VendorDocument, DocumentCategory
 from parts.models import Inventory, Part
 from finance.models import Wallet, Transaction
@@ -429,37 +430,16 @@ class ManualVendorCreateView(BuyerPermissionRequiredMixin, FormView):
                 user.role = 'seller'
                 user.save()
 
-            # 2. Create BusinessPartner
-            bp = BusinessPartner.objects.create(
-                user=user,
+            # 2. Create BusinessPartner and related records through the service boundary
+            bp, _ = provision_vendor_partner(
                 name=data['business_name'],
+                user=user,
+                created_by=self.request.user,
                 legal_identifier=data['tax_id_no'],
-                type='company',
-                status='pending',  # Set to pending initially
-                created_by=self.request.user
-            )
-            
-            # Add 'vendor' role
-            vendor_role, _ = BusinessPartnerRole.objects.get_or_create(business_partner=bp, role_type='vendor')
-            
-            # Create ContactInfo
-            ContactInfo.objects.create(
-                business_partner=bp,
-                contact_type='email',
-                value=data['business_email'],
-                is_primary=True
-            )
-            ContactInfo.objects.create(
-                business_partner=bp,
-                contact_type='phone',
-                value=data['business_phone'],
-                is_primary=True
-            )
-
-            # Create Address
-            Address.objects.create(
-                business_partner=bp,
-                address_type='office',
+                partner_type='company',
+                status='pending',
+                email=data['business_email'],
+                phone=data['business_phone'],
                 street=data['address'],
                 city=data['city'].name,
             )

@@ -29,6 +29,8 @@ from listings.models import VehicleListing
 
 from .forms import UserSellCarForm
 from .models import UserProfile, UserRole, UserAuditLog
+from business_partners.partner_services import provision_customer_partner, provision_vendor_partner, upsert_customer_profile
+from business_partners.selectors import get_business_partner_for_user, get_customer_business_partner
 from .serializers import (
     UserSerializer, 
     UserRegistrationSerializer,
@@ -625,29 +627,20 @@ def register_page(request):
                     # 2. Create Business Partner (which generates BP number)
                     # Check if BP already exists
                     if not BusinessPartner.objects.filter(user=user).exists():
-                        # Create BP - BP Number is auto-generated in save()
-                        bp = BusinessPartner(
-                            user=user,
+                        provision_vendor_partner(
                             name=vendor_app.company_name or f"{first_name} {last_name}",
-                            type='company',
+                            user=user,
+                            created_by=user,
+                            partner_type='company',
                             status='active',
-                            created_by=user
+                            vendor_profile_defaults={
+                                'user': user,
+                                'preferred_currency': currency,
+                                'registration_date': timezone.now().date(),
+                                'contact_person_name': f"{first_name} {last_name}",
+                                'is_approved': False,
+                            },
                         )
-                        bp.save()
-                        
-                        # Add Vendor Role
-                        BusinessPartnerRole.objects.create(business_partner=bp, role_type='vendor')
-                        
-                        # Create Vendor Profile
-                        if not hasattr(bp, 'vendor_profile'):
-                            VendorProfile.objects.create(
-                                business_partner=bp,
-                                user=user,
-                                preferred_currency=currency,
-                                registration_date=timezone.now().date(),
-                                contact_person_name=f"{first_name} {last_name}",
-                                is_approved=False # Explicitly set approval status
-                            )
                 
             # Login
             if user:
@@ -706,8 +699,7 @@ def user_dashboard(request):
         user_inquiries = ListingInquiry.objects.filter(listing__user=user)
         
         # Get or create vendor wallet
-        from business_partners.models import BusinessPartner
-        vendor = BusinessPartner.objects.filter(user=user).first()
+        vendor = get_business_partner_for_user(user)
         wallet = None
         if vendor:
             vendor_ct = ContentType.objects.get_for_model(vendor)
@@ -727,36 +719,35 @@ def user_dashboard(request):
     else:
         # Client/User context
         # Ensure currency profile exists
-        from business_partners.models import BusinessPartner, BusinessPartnerRole, CustomerProfile
         from business_partners.utils import get_currency_for_country
         
         # Check if user has country in their profile
         profile = getattr(user, 'profile', None)
         if profile and profile.country:
             # Check if BusinessPartner exists
-            if not BusinessPartner.objects.filter(user=user).exists():
+            existing_bp = get_business_partner_for_user(user)
+            customer_bp = get_customer_business_partner(user)
+            if not existing_bp:
                 currency = get_currency_for_country(profile.country)
-                bp = BusinessPartner.objects.create(
+                bp, _ = provision_customer_partner(
                     user=user,
                     name=user.get_full_name() or user.email,
-                    type='individual',
+                    created_by=user,
+                    partner_type='individual',
                     status='active',
-                    created_by=user
-                )
-                BusinessPartnerRole.objects.create(business_partner=bp, role_type='customer')
-                CustomerProfile.objects.create(
-                    business_partner=bp,
-                    preferred_currency=currency
+                    customer_profile_defaults={
+                        'preferred_currency': currency,
+                    },
                 )
             # If BP exists but no CustomerProfile or incorrect currency
             else:
-                bp = BusinessPartner.objects.filter(user=user).first()
+                bp = customer_bp
                 if bp:
                     currency = get_currency_for_country(profile.country)
                     if not hasattr(bp, 'customer_profile'):
-                        CustomerProfile.objects.create(
-                            business_partner=bp,
-                            preferred_currency=currency
+                        upsert_customer_profile(
+                            bp,
+                            {'preferred_currency': currency},
                         )
                     elif bp.customer_profile.preferred_currency != currency:
                         bp.customer_profile.preferred_currency = currency
@@ -813,11 +804,10 @@ def user_profile(request):
         pass
         
     # Ensure CustomerProfile exists for currency preference
-    from business_partners.models import BusinessPartner, BusinessPartnerRole, CustomerProfile
     from business_partners.utils import get_currency_for_country
     
     # Try to find existing business partner for this user
-    bp = BusinessPartner.objects.filter(user=user, roles__role_type='customer').first()
+    bp = get_customer_business_partner(user)
     
     if not bp:
         # Check if user has country in their profile
@@ -826,19 +816,16 @@ def user_profile(request):
         
         # Create BusinessPartner for customer if it doesn't exist
         # This is needed because currency preference is stored in CustomerProfile
-        if not BusinessPartner.objects.filter(user=user).exists():
-            bp = BusinessPartner.objects.create(
+        if not get_business_partner_for_user(user):
+            bp, _ = provision_customer_partner(
                 user=user,
                 name=user.get_full_name() or user.email,
-                type='individual',
+                created_by=user,
+                partner_type='individual',
                 status='active',
-                created_by=user
-            )
-            BusinessPartnerRole.objects.create(business_partner=bp, role_type='customer')
-            
-            CustomerProfile.objects.create(
-                business_partner=bp,
-                preferred_currency=currency
+                customer_profile_defaults={
+                    'preferred_currency': currency,
+                },
             )
     
     # Get cities for dropdown
@@ -922,21 +909,20 @@ def user_profile(request):
                 profile.country = new_country
                 
                 # Update currency if country changed
-                from business_partners.models import BusinessPartner, CustomerProfile
                 from business_partners.utils import get_currency_for_country
                 
                 currency = get_currency_for_country(new_country)
                 
                 # Find or create customer profile to update currency
-                bp = BusinessPartner.objects.filter(user=user, roles__role_type='customer').first()
+                bp = get_customer_business_partner(user)
                 if bp:
                     if hasattr(bp, 'customer_profile'):
                         bp.customer_profile.preferred_currency = currency
                         bp.customer_profile.save()
                     else:
-                        CustomerProfile.objects.create(
-                            business_partner=bp,
-                            preferred_currency=currency
+                        upsert_customer_profile(
+                            bp,
+                            {'preferred_currency': currency},
                         )
             elif new_country is not None:
                 profile.country = new_country

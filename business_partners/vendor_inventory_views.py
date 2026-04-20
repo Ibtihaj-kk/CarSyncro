@@ -24,8 +24,10 @@ User = get_user_model()
 
 from parts.models import Part, Inventory, InventoryTransaction, OrderItem, Brand, Category, PartFieldConfiguration, Order
 from business_partners.models import VendorProfile, BusinessPartner, BusinessPartnerRole, Address
+from business_partners.partner_services import provision_customer_partner
 from procurement.models import PurchaseOrder
 from business_partners.permissions import get_vendor_profile, vendor_required
+from business_partners.selectors import get_vendor_currency_for_runtime_user
 from vendor_employees.utils import get_vendor_context, apply_location_filter
 from vendor_employees.permissions import vendor_permission_required
 from parts.forms import InventoryForm, PartForm
@@ -128,49 +130,28 @@ def manual_sale_create(request):
                             order.customer = customer
                             
                             # Create Business Partner for the new customer
-                            # This will auto-generate the BP number via the model's save method
-                            new_bp = BusinessPartner.objects.create(
-                                name=f"{first_name} {last_name}".strip() or guest_email,
-                                type='individual', # Assuming individual for manual sales customers
-                                status='active',
+                            new_bp, _ = provision_customer_partner(
                                 user=customer,
-                                created_by=request.user
+                                name=f"{first_name} {last_name}".strip() or guest_email,
+                                created_by=request.user,
+                                partner_type='individual',
+                                status='active',
+                                email=guest_email,
+                                phone=guest_phone,
+                                customer_profile_defaults={},
                             )
-                            
-                            # Assign Customer Role
-                            BusinessPartnerRole.objects.create(
-                                business_partner=new_bp,
-                                role_type='customer'
-                            )
-                            
-                            # Create Contact Info
-                            if guest_phone:
-                                from business_partners.models import ContactInfo
-                                ContactInfo.objects.create(
-                                    business_partner=new_bp,
-                                    contact_type='phone',
-                                    value=guest_phone,
-                                    is_primary=True
-                                )
-                            
-                            from business_partners.models import ContactInfo
-                            ContactInfo.objects.create(
-                                business_partner=new_bp,
-                                contact_type='email',
-                                value=guest_email,
-                                is_primary=True
-                            )
-                            
-                            # Create Address
+
                             guest_address = form.cleaned_data.get('guest_address')
                             if guest_address:
-                                Address.objects.create(
+                                Address.objects.update_or_create(
                                     business_partner=new_bp,
                                     address_type='shipping',
-                                    street=guest_address,
-                                    city='-', # Default
-                                    country='SA', # Default
-                                    is_primary=True
+                                    defaults={
+                                        'street': guest_address,
+                                        'city': '-',
+                                        'country': 'SA',
+                                        'is_primary': True,
+                                    },
                                 )
                     
                     # Set order currency to vendor's preferred currency
@@ -1511,12 +1492,7 @@ def vendor_vehicle_dashboard(request):
         return redirect('home')
 
     business_partner = vendor_profile.business_partner
-    owner_vendor_profile = getattr(business_partner, 'vendor_profile', None)
-    preferred_currency = (
-        getattr(owner_vendor_profile, 'preferred_currency', None)
-        or getattr(vendor_profile, 'preferred_currency', None)
-        or 'AED'
-    )
+    preferred_currency = get_vendor_currency_for_runtime_user(request.user, default='AED')
     vehicle_queryset = VehicleListing.objects.filter(vendor=business_partner, is_active=True)
 
     now = timezone.now()
@@ -1611,12 +1587,7 @@ def vendor_vehicle_list(request):
         return redirect('home')
         
     business_partner = vendor_profile.business_partner
-    owner_vendor_profile = getattr(business_partner, 'vendor_profile', None)
-    preferred_currency = (
-        getattr(owner_vendor_profile, 'preferred_currency', None)
-        or getattr(vendor_profile, 'preferred_currency', None)
-        or 'AED'
-    )
+    preferred_currency = get_vendor_currency_for_runtime_user(request.user, default='AED')
     
     display_price_expression = Case(
         When(price__isnull=False, then=F('price')),
@@ -1791,12 +1762,7 @@ def add_vehicle(request):
     
     business_partner = vendor_profile.business_partner
     vehicle_makes = _get_vehicle_makes_for_form()
-    owner_vendor_profile = getattr(business_partner, 'vendor_profile', None)
-    preferred_currency = (
-        getattr(owner_vendor_profile, 'preferred_currency', None)
-        or getattr(vendor_profile, 'preferred_currency', None)
-        or 'AED'
-    )
+    preferred_currency = get_vendor_currency_for_runtime_user(request.user, default='AED')
     
     # Get available currencies for dropdown
     from core.models import Currency
@@ -1969,12 +1935,7 @@ def vendor_vehicle_edit(request, vehicle_id):
         return redirect('home')
     
     business_partner = vendor_profile.business_partner
-    owner_vendor_profile = getattr(business_partner, 'vendor_profile', None)
-    preferred_currency = (
-        getattr(owner_vendor_profile, 'preferred_currency', None)
-        or getattr(vendor_profile, 'preferred_currency', None)
-        or 'AED'
-    )
+    preferred_currency = get_vendor_currency_for_runtime_user(request.user, default='AED')
     
     # Get the vehicle and ensure it belongs to this vendor
     vehicle = get_object_or_404(VehicleListing, id=vehicle_id, vendor=business_partner, is_active=True)

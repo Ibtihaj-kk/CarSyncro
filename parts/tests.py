@@ -1,9 +1,12 @@
+from decimal import Decimal
+from unittest.mock import patch
+
 from django.test import TestCase
 from django.urls import reverse
 
 from admin_panel.module_refresh_service import _models_for_module
 from admin_panel.models import ModuleRefreshOperation
-from parts.models import City, Country
+from parts.models import City, Country, Order
 
 
 class CountryCityAjaxTests(TestCase):
@@ -32,3 +35,13 @@ class ModuleRefreshProtectionTests(TestCase):
         ):
             model_names = {f"{model._meta.app_label}.{model.__name__}" for model in _models_for_module(module)}
             self.assertTrue(excluded_models.isdisjoint(model_names))
+
+
+class OrderNumberGenerationTests(TestCase):
+    def test_order_save_retries_on_order_number_collision(self):
+        Order.objects.create(order_number='ORD0000001', total_price=Decimal('10.00'))
+
+        with patch.object(Order, 'generate_order_number', side_effect=['ORD0000001', 'ORD0000002']):
+            order = Order.objects.create(total_price=Decimal('20.00'))
+
+        self.assertEqual(order.order_number, 'ORD0000002')

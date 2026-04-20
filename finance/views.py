@@ -6,7 +6,8 @@ from .models import Wallet, Transaction, EscrowEntry, CODSettlementRequest
 from .services import FinanceService
 from django.contrib import messages
 from django.db.models import Q
-from business_partners.models import BusinessPartner
+from business_partners.models import BusinessPartner, VendorProfile
+from business_partners.partner_services import upsert_vendor_profile
 from decimal import Decimal
 from business_partners.utils import get_user_currency
 from parts.models import Order, OrderItem
@@ -464,11 +465,10 @@ def request_payout(request):
                 return JsonResponse({'success': False, 'message': 'Insufficient available balance.'})
                 
             # Check if bank details are set
-            from business_partners.models import VendorProfile
             try:
                 profile = vendor.vendor_profile
             except VendorProfile.DoesNotExist:
-                profile = VendorProfile.objects.create(business_partner=vendor, user=request.user)
+                profile = upsert_vendor_profile(vendor, {'user': request.user})
             if not profile.bank_name or not profile.bank_account_number:
                 return JsonResponse({'success': False, 'message': 'Please update your bank details in profile settings before requesting a payout.'})
             

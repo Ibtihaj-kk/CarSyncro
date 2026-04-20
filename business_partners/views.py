@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from .models import BusinessPartner, BusinessPartnerRole, ContactInfo, VendorProfile
+from .partner_services import provision_vendor_partner
 from .document_models import DocumentCategory, VendorDocument
 import json
 
@@ -687,54 +688,26 @@ class VendorSinglePageRegistrationView(VendorRegistrationMixin, View):
                                 is_active=True
                             )
 
-                            from django.db.models import Q
-
-                            bp = (
-                                BusinessPartner.objects.filter(user__isnull=True)
-                                .filter(
-                                    Q(legal_identifier=application.legal_identifier)
-                                    | Q(contacts__contact_type='email', contacts__value__iexact=application.business_email)
-                                )
-                                .distinct()
-                                .first()
-                            )
-
-                            if not bp:
-                                bp = BusinessPartner(
-                                    name=application.company_name,
-                                    type='company',
-                                    status='active',
-                                    user=user,
-                                    created_by=user
-                                )
-                            else:
-                                bp.name = application.company_name
-                                bp.type = 'company'
-                                bp.status = 'active'
-                                bp.user = user
-                                if not bp.created_by:
-                                    bp.created_by = user
-
-                            bp.save()
-
-                            BusinessPartnerRole.objects.get_or_create(
-                                business_partner=bp,
-                                role_type='vendor'
-                            )
-
                             from .utils import get_currency_for_country
                             currency = get_currency_for_country(application.country) if application.country else 'USD'
 
-                            VendorProfile.objects.update_or_create(
-                                business_partner=bp,
-                                defaults={
+                            bp, _ = provision_vendor_partner(
+                                name=application.company_name,
+                                user=user,
+                                created_by=user,
+                                legal_identifier=application.legal_identifier,
+                                partner_type='company',
+                                status='active',
+                                email=application.business_email,
+                                vendor_profile_defaults={
                                     'user': user,
                                     'tax_id': application.legal_identifier,
                                     'is_approved': False,
                                     'registration_date': timezone.now().date(),
                                     'preferred_currency': currency,
                                     'approval_state': 'PENDING',
-                                }
+                                },
+                                reuse_unassigned=True,
                             )
 
                             application.user = user

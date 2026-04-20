@@ -17,11 +17,12 @@ import json
 import logging
 
 from .models import VendorApplication, BusinessPartner, VendorProfile
+from .partner_services import provision_vendor_partner, upsert_primary_contact, upsert_vendor_profile
 from .workflow_engine import (
     VendorWorkflowState, VendorWorkflowAuditLog, VendorComplianceCheck,
     VendorPriorityQueue, VendorStatus
 )
-from .forms import VendorApplicationReviewForm, VendorComplianceOverrideForm
+from .enhanced_forms import VendorApplicationReviewForm, VendorComplianceOverrideForm
 from .utils import get_currency_for_country
 
 logger = logging.getLogger(__name__)
@@ -353,70 +354,50 @@ class VendorApplicationReviewView(LoginRequiredMixin, UserPassesTestMixin, Detai
     
     def _create_business_partner(self, application):
         """Create business partner from approved application"""
-        business_partner = BusinessPartner.objects.create(
-            bp_number=BusinessPartner.generate_bp_number(),
-            bp_type='company',
+        business_partner, _ = provision_vendor_partner(
             name=application.company_name,
-            slug=BusinessPartner.generate_slug(application.company_name),
-            legal_name=application.company_name,
-            tax_id=application.legal_identifier,
-            registration_number=application.commercial_registration_number,
-            website=application.website or '',
-            description=application.description or '',
-            is_active=True,
-            created_by=application.user
-        )
-        
-        # Add vendor role
-        from .models import BusinessPartnerRole
-        BusinessPartnerRole.objects.create(
-            business_partner=business_partner,
-            role_type='vendor',
-            is_primary=True
-        )
-        
-        # Create contact info
-        from .models import ContactInfo
-        ContactInfo.objects.create(
-            business_partner=business_partner,
-            contact_person=application.contact_person,
-            title=application.contact_person_title,
-            email=application.email,
-            phone=application.phone,
-            is_primary=True
-        )
-        
-        # Create address
-        from .models import Address
-        Address.objects.create(
-            business_partner=business_partner,
+            user=application.user,
+            created_by=application.user,
+            legal_identifier=application.legal_identifier or application.commercial_registration_number,
+            partner_type='company',
+            status='active',
+            email=application.business_email,
+            phone=application.business_phone,
             street=application.street_address,
             city=application.city,
             state_province=application.state_province,
             postal_code=application.postal_code,
             country=application.country,
-            address_type='headquarters',
-            is_primary=True
         )
+
+        business_partner.description = application.business_description or ''
+        business_partner.save(update_fields=['description'])
+
+        if application.website:
+            upsert_primary_contact(business_partner, 'website', application.website)
         
         return business_partner
     
     def _create_vendor_profile(self, application, business_partner):
         """Create vendor profile from approved application"""
         currency = get_currency_for_country(application.country)
-        vendor_profile = VendorProfile.objects.create(
-            business_partner=business_partner,
-            user=application.user,
-            expected_monthly_volume=application.expected_monthly_volume,
-            years_in_business=application.years_in_business,
-            product_categories=application.product_categories or '',
-            references=application.references or '',
-            is_verified=True,
-            verification_date=timezone.now(),
-            verified_by=self.request.user,
-            preferred_currency=currency
+        vendor_profile = upsert_vendor_profile(
+            business_partner,
+            {
+                'user': application.user,
+                'expected_monthly_volume': application.expected_monthly_volume,
+                'years_in_business': application.years_in_business,
+                'product_categories': application.product_categories or '',
+                'references': application.references or '',
+                'preferred_currency': currency,
+                'contact_person_name': application.contact_person_name,
+                'contact_person_title': application.contact_person_title,
+                'tax_id': application.legal_identifier or application.commercial_registration_number,
+                'registration_date': timezone.now().date(),
+                'approval_state': 'APPROVED',
+                'is_approved': True,
+            }
         )
-        
         return vendor_profile
     
     def _get_escalation_target(self, level):

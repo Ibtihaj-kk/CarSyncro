@@ -52,6 +52,10 @@ urlpatterns = [
     path('verify-email/<str:token>/', EmailVerificationView.as_view(), name='verify-email'),
     path('check-email/', check_email_availability, name='check-email-availability'),
     
+    # Legacy API compatibility endpoints (for email verification links)
+    path('api/verify-email/<str:token>/', EmailVerificationView.as_view(), name='verify-email-api'),
+    path('api/check-email/', check_email_availability, name='check-email-availability-api'),
+    
     # Password reset endpoints
     path('password/reset/', PasswordResetRequestView.as_view(), name='password-reset-request'),
     path('password/reset/confirm/', PasswordResetConfirmView.as_view(), name='password-reset-confirm'),

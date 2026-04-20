@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
 from .models import VendorProfile
+from .partner_services import upsert_primary_address, upsert_primary_contact
 from .permissions import get_vendor_profile
 
 User = get_user_model()
@@ -466,39 +467,22 @@ class VendorSettingsForm(forms.ModelForm):
                 
             bp.save()
             
-            # Update/Create Contact Info
-            from .models import ContactInfo
             contact_email = self.cleaned_data.get('contact_email')
             if contact_email:
-                ContactInfo.objects.update_or_create(
-                    business_partner=bp,
-                    contact_type='email',
-                    is_primary=True,
-                    defaults={'value': contact_email}
-                )
+                upsert_primary_contact(bp, 'email', contact_email)
                 
             contact_phone = self.cleaned_data.get('contact_phone')
             if contact_phone:
-                ContactInfo.objects.update_or_create(
-                    business_partner=bp,
-                    contact_type='phone',
-                    is_primary=True,
-                    defaults={'value': contact_phone}
-                )
+                upsert_primary_contact(bp, 'phone', contact_phone)
                 
-            # Update/Create Address
-            from .models import Address
             street = self.cleaned_data.get('address')
             if street:
-                Address.objects.update_or_create(
-                    business_partner=bp,
-                    is_primary=True,
-                    defaults={
-                        'street': street,
-                        'city': self.cleaned_data.get('city'),
-                        'postal_code': self.cleaned_data.get('zip_code'),
-                        'address_type': 'office' # Default to office
-                    }
+                upsert_primary_address(
+                    bp,
+                    address_type='office',
+                    street=street,
+                    city=self.cleaned_data.get('city'),
+                    postal_code=self.cleaned_data.get('zip_code'),
                 )
         
         return vendor_profile

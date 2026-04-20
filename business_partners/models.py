@@ -4,6 +4,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 from decimal import Decimal
+from .models_support import Address, BusinessPartnerRole, ContactInfo, PasswordHistory, VendorAuditLog
 from .validators import validate_uploaded_document
 from .session_utils import SecureSessionMixin
 
@@ -249,124 +250,6 @@ class BusinessPartner(models.Model):
     def get_primary_address(self):
         """Get primary address"""
         return self.addresses.filter(is_primary=True).first()
-
-
-class BusinessPartnerRole(models.Model):
-    """Business Partner Role mapping"""
-    
-    ROLE_TYPES = [
-        ('customer', 'Customer'),
-        ('vendor', 'Vendor'),
-        ('prospect', 'Prospect'),
-    ]
-    
-    business_partner = models.ForeignKey(
-        BusinessPartner, 
-        on_delete=models.CASCADE, 
-        related_name='roles'
-    )
-    role_type = models.CharField(max_length=20, choices=ROLE_TYPES)
-    created_at = models.DateTimeField(auto_now_add=True)
-    
-    class Meta:
-        unique_together = ['business_partner', 'role_type']
-        verbose_name = 'Business Partner Role'
-        verbose_name_plural = 'Business Partner Roles'
-    
-    def __str__(self):
-        return f"{self.business_partner.name} - {self.get_role_type_display()}"
-
-
-class ContactInfo(models.Model):
-    """Contact information for business partners"""
-    
-    CONTACT_TYPES = [
-        ('email', 'Email'),
-        ('phone', 'Phone'),
-        ('mobile', 'Mobile'),
-        ('fax', 'Fax'),
-        ('website', 'Website'),
-    ]
-    
-    business_partner = models.ForeignKey(
-        BusinessPartner, 
-        on_delete=models.CASCADE, 
-        related_name='contacts'
-    )
-    contact_type = models.CharField(max_length=20, choices=CONTACT_TYPES)
-    value = models.CharField(max_length=255, help_text="Contact value (email, phone, etc.)")
-    is_primary = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    
-    class Meta:
-        verbose_name = 'Contact Information'
-        verbose_name_plural = 'Contact Information'
-    
-    def __str__(self):
-        return f"{self.business_partner.name} - {self.get_contact_type_display()}: {self.value}"
-    
-    def save(self, *args, **kwargs):
-        # Ensure only one primary contact per type per business partner
-        if self.is_primary:
-            ContactInfo.objects.filter(
-                business_partner=self.business_partner,
-                contact_type=self.contact_type,
-                is_primary=True
-            ).exclude(pk=self.pk).update(is_primary=False)
-        super().save(*args, **kwargs)
-
-
-class Address(models.Model):
-    """Address information for business partners"""
-    
-    ADDRESS_TYPES = [
-        ('billing', 'Billing Address'),
-        ('shipping', 'Shipping Address'),
-        ('office', 'Office Address'),
-        ('warehouse', 'Warehouse Address'),
-    ]
-    
-    business_partner = models.ForeignKey(
-        BusinessPartner, 
-        on_delete=models.CASCADE, 
-        related_name='addresses'
-    )
-    address_type = models.CharField(max_length=20, choices=ADDRESS_TYPES)
-    street = models.TextField(help_text="Street address")
-    city = models.CharField(max_length=100)
-    state_province = models.CharField(max_length=100, blank=True, null=True)
-    postal_code = models.CharField(max_length=20, blank=True, null=True)
-    country = models.CharField(max_length=100)
-    is_primary = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    
-    class Meta:
-        verbose_name = 'Address'
-        verbose_name_plural = 'Addresses'
-    
-    def __str__(self):
-        return f"{self.business_partner.name} - {self.get_address_type_display()}"
-    
-    def get_full_address(self):
-        """Get formatted full address"""
-        parts = [self.street, self.city]
-        if self.state_province:
-            parts.append(self.state_province)
-        if self.postal_code:
-            parts.append(self.postal_code)
-        parts.append(self.country)
-        return ", ".join(parts)
-    
-    def save(self, *args, **kwargs):
-        # Ensure only one primary address per type per business partner
-        if self.is_primary:
-            Address.objects.filter(
-                business_partner=self.business_partner,
-                address_type=self.address_type,
-                is_primary=True
-            ).exclude(pk=self.pk).update(is_primary=False)
-        super().save(*args, **kwargs)
-
 
 class VendorProfile(models.Model):
     """Vendor-specific profile data"""
@@ -1201,60 +1084,59 @@ class VendorApplication(models.Model):
             return f"Vendor Application {self.application_id} - {self.company_name or self.user.email}"
         else:
             return f"Vendor Application {self.application_id} - Anonymous User"
+
+    def _generate_application_id_candidate(self):
+        from django.utils import timezone
+
+        timestamp = timezone.now().strftime('%Y%m%d')
+        prefix = f'VA{timestamp}'
+        last_app = (
+            VendorApplication.objects.select_for_update()
+            .filter(application_id__startswith=prefix)
+            .order_by('-application_id')
+            .first()
+        )
+
+        if last_app:
+            try:
+                last_number = int((last_app.application_id or '')[-3:])
+                return f"{prefix}{last_number + 1:03d}"
+            except (ValueError, IndexError, TypeError):
+                pass
+
+        return f"{prefix}001"
     
     def save(self, *args, **kwargs):
         if self.application_id:
             super().save(*args, **kwargs)
             return
 
-        from django.utils import timezone
         from django.db import transaction, IntegrityError
-        import random
+        import logging
+        logger = logging.getLogger('business_partners')
 
-        timestamp = timezone.now().strftime('%Y%m%d')
-        prefix = f'VA{timestamp}'
-
-        # Retry loop for generating unique ID
         for attempt in range(10):
             try:
                 with transaction.atomic():
-                    # Lock the table rows to prevent race conditions during ID generation
-                    # We order by -application_id to get the latest one efficiently
-                    last_app = (
-                        VendorApplication.objects.select_for_update()
-                        .filter(application_id__startswith=prefix)
-                        .order_by('-application_id')
-                        .first()
-                    )
-
-                    if last_app:
-                        try:
-                            last_number = int((last_app.application_id or '')[-3:])
-                            # Increment by 1, but if we're retrying, maybe add a random jump to avoid collision loops
-                            increment = 1 + (attempt * random.randint(1, 3)) if attempt > 0 else 1
-                            candidate = f"{prefix}{last_number + increment:03d}"
-                        except (ValueError, IndexError, TypeError):
-                            candidate = f"{prefix}001"
-                    else:
-                        candidate = f"{prefix}001"
-
-                    # Double check if this candidate already exists (to be safe even with select_for_update)
-                    if VendorApplication.objects.filter(application_id=candidate).exists():
-                         # If it exists, force a retry which will find the new latest one
-                         continue
-
-                    self.application_id = candidate
+                    self.application_id = self._generate_application_id_candidate()
                     super().save(*args, **kwargs)
                     return
-            except IntegrityError:
-                # Clear the ID to try again
+            except IntegrityError as e:
+                collision_id = self.application_id
                 self.application_id = None
-                continue
-                
-        # Fallback: If sequential generation fails repeatedly, use a timestamp-based random suffix
-        # This is a last resort to prevent 500 errors
+                if collision_id and VendorApplication.objects.filter(application_id=collision_id).exists():
+                    logger.warning(f"Application ID collision detected: {collision_id}, retrying (attempt {attempt + 1}/10)")
+                    continue
+                logger.error(f"IntegrityError during application save: {e}")
+                raise
+
+        # Fallback: use UUID-based ID after max retries
+        from django.utils import timezone
         import uuid
+        timestamp = timezone.now().strftime('%Y%m%d')
+        prefix = f'VA{timestamp}'
         self.application_id = f"{prefix}-{uuid.uuid4().hex[:6].upper()}"
+        logger.info(f"Using UUID fallback for application ID: {self.application_id}")
         super().save(*args, **kwargs)
     
     def get_completion_percentage(self):
@@ -1304,124 +1186,95 @@ class VendorApplication(models.Model):
         ])
     
     def create_provisional_profile(self):
-        """Create provisional BusinessPartner and VendorProfile for immediate access."""
+        """Create provisional BusinessPartner and VendorProfile for immediate access.
+        
+        CRITICAL FIX: Wrapped in transaction.atomic() to ensure all-or-nothing creation.
+        If any step fails, no partial records are left in the database.
+        """
+        from django.db import transaction
+        import logging
+        logger = logging.getLogger('business_partners')
+        
         if not self.user:
             return None
-            
-        # Get or Create BusinessPartner
-        business_partner = BusinessPartner.objects.filter(user=self.user).first()
-        
-        if not business_partner:
-            # Create BusinessPartner
-            business_partner = BusinessPartner.objects.create(
-                name=self.company_name,
-                type='company',
-                legal_identifier=self.legal_identifier,
-                status='active', # Set active so they can access system
-                user=self.user,
-                created_by=self.user
-            )
-        else:
-            # Ensure it is active
-            if business_partner.status != 'active':
-                business_partner.status = 'active'
-                business_partner.save(update_fields=['status'])
-        
-        # Add vendor role if not exists
-        BusinessPartnerRole.objects.get_or_create(
-            business_partner=business_partner,
-            role_type='vendor'
-        )
-        
-        # Create contact information
-        if self.business_email:
-            ContactInfo.objects.get_or_create(
-                business_partner=business_partner,
-                contact_type='email',
-                value=self.business_email,
-                defaults={'is_primary': True}
-            )
-        
-        if self.business_phone:
-            ContactInfo.objects.get_or_create(
-                business_partner=business_partner,
-                contact_type='phone',
-                value=self.business_phone,
-                defaults={'is_primary': True}
-            )
-        
-        if self.website:
-            ContactInfo.objects.get_or_create(
-                business_partner=business_partner,
-                contact_type='website',
-                value=self.website
-            )
-        
-        # Create address
-        if any([self.street_address, self.city, self.country]):
-            if not Address.objects.filter(business_partner=business_partner, address_type='office').exists():
-                Address.objects.create(
-                    business_partner=business_partner,
-                    address_type='office',
-                    street=self.street_address or '',
-                    city=self.city or '',
-                    state_province=self.state_province or '',
-                    postal_code=self.postal_code or '',
-                    country=self.country or '',
-                    is_primary=True
-                )
-        
-        # Create vendor profile with bank details
-        bank_details = f"""
+
+        try:
+            with transaction.atomic():
+                from .partner_services import provision_vendor_partner, upsert_primary_contact
+
+                bank_details = f"""
 Bank: {self.bank_name}
 Branch: {self.bank_branch}
 Account Holder: {self.account_holder_name}
 Account Number: {self.account_number}
 IBAN: {self.iban}
 SWIFT: {self.swift_code}
-        """.strip()
-        
-        from .utils import get_currency_for_country
-        currency = get_currency_for_country(self.country)
+                """.strip()
+                
+                from .utils import get_currency_for_country
+                currency = get_currency_for_country(self.country)
 
-        VendorProfile.objects.update_or_create(
-            business_partner=business_partner,
-            defaults={
-                'user': self.user,
-                'business_structure': self.business_type,
-                'establishment_date': self.establishment_date,
-                'contact_person_name': self.contact_person_name,
-                'contact_person_title': self.contact_person_title,
-                'bank_name': self.bank_name,
-                'bank_account_holder_name': self.account_holder_name,
-                'bank_account_number': self.account_number,
-                'bank_routing_number': self.bank_branch,
-                'iban': self.iban,
-                'swift_code': self.swift_code,
-                'bank_account_details': bank_details,
-                'tax_id': self.legal_identifier,
-                'cr_document': self.cr_document,
-                'business_license': self.business_license,
-                'bank_statement': self.bank_statement,
-                'expected_monthly_volume': self.expected_monthly_volume,
-                'product_categories': self.product_categories,
-                'years_in_business': self.years_in_business,
-                'references': self.references,
-                'is_approved': False, 
-                'approval_state': 'PENDING',
-                'preferred_currency': currency
-            }
-        )
-        
-        # Update user role
-        if hasattr(self.user, 'role') and self.user.role == 'user':
-            self.user.role = 'seller'
-            self.user.save()
-            
-        return business_partner
+                business_partner, _ = provision_vendor_partner(
+                    name=self.company_name,
+                    user=self.user,
+                    created_by=self.user,
+                    legal_identifier=self.legal_identifier,
+                    partner_type='company',
+                    status='active',
+                    email=self.business_email,
+                    phone=self.business_phone,
+                    street=self.street_address,
+                    city=self.city,
+                    state_province=self.state_province,
+                    postal_code=self.postal_code,
+                    country=self.country,
+                    vendor_profile_defaults={
+                        'user': self.user,
+                        'business_structure': self.business_type,
+                        'establishment_date': self.establishment_date,
+                        'contact_person_name': self.contact_person_name,
+                        'contact_person_title': self.contact_person_title,
+                        'bank_name': self.bank_name,
+                        'bank_account_holder_name': self.account_holder_name,
+                        'bank_account_number': self.account_number,
+                        'bank_routing_number': self.bank_branch,
+                        'iban': self.iban,
+                        'swift_code': self.swift_code,
+                        'bank_account_details': bank_details,
+                        'tax_id': self.legal_identifier,
+                        'cr_document': self.cr_document,
+                        'business_license': self.business_license,
+                        'bank_statement': self.bank_statement,
+                        'expected_monthly_volume': self.expected_monthly_volume,
+                        'product_categories': self.product_categories,
+                        'years_in_business': self.years_in_business,
+                        'references': self.references,
+                        'is_approved': False, 
+                        'approval_state': 'PENDING',
+                        'preferred_currency': currency
+                    },
+                )
+
+                if self.website:
+                    upsert_primary_contact(business_partner, 'website', self.website)
+                
+                # Update user role
+                if hasattr(self.user, 'role') and self.user.role == 'user':
+                    self.user.role = 'seller'
+                    self.user.save(update_fields=['role'])
+                    
+                logger.info(f"Provisional profile created for vendor application {self.application_id}")
+                return business_partner
+                
+        except Exception as e:
+            logger.error(f"Failed to create provisional profile for application {self.application_id}: {e}", exc_info=True)
+            raise
 
     def submit_for_review(self):
         """Submit application for admin review."""
+        import logging
+        logger = logging.getLogger('business_partners')
+        
         if self.can_submit():
             from django.utils import timezone
             self.status = 'submitted'
@@ -1437,7 +1290,7 @@ SWIFT: {self.swift_code}
                     from users.utils import send_verification_email
                     send_verification_email(self.user)
                 except Exception as e:
-                    print(f"Failed to send verification email: {e}")
+                    logger.error(f"Failed to send verification email to {self.user.email}: {e}", exc_info=True)
             
             # Notify applicant
             try:
@@ -1445,7 +1298,7 @@ SWIFT: {self.swift_code}
                 email_service = VendorApplicationEmailService()
                 email_service.send_application_submitted_notification(self)
             except Exception as e:
-                print(f"Failed to send applicant notification: {e}")
+                logger.error(f"Failed to send applicant notification for application {self.application_id}: {e}", exc_info=True)
             
             # Notify admins
             try:
@@ -1474,11 +1327,12 @@ Please review the application in the admin panel.
                         message,
                         settings.DEFAULT_FROM_EMAIL,
                         admin_emails,
-                        fail_silently=True,
+                        fail_silently=False,
                     )
             except Exception as e:
-                print(f"Failed to send admin notification: {e}")
+                logger.error(f"Failed to send admin notification for application {self.application_id}: {e}", exc_info=True)
             
+            logger.info(f"Vendor application {self.application_id} submitted for review by {self.user.email if self.user else 'anonymous'}")
             return True
         return False
     
@@ -1945,7 +1799,20 @@ class VendorPerformanceScore(models.Model):
 
 class SecureVendorApplication(SecureSessionMixin, models.Model):
     """
-    Vendor application with secure file uploads and session security.
+    DEPRECATED: Use VendorApplication directly for all vendor registration workflows.
+    
+    This model was originally created as a security wrapper but is now deprecated.
+    The sync_to_vendor_application() method ensures data consistency by mirroring
+    all saves to the canonical VendorApplication model.
+    
+    For new development:
+    - Use VendorApplication for all registration operations
+    - Use VendorProfile for vendor-specific profile data
+    
+    Migration path:
+    1. Update all code to use VendorApplication directly
+    2. Run data migration to consolidate any remaining SecureVendorApplication records
+    3. Remove this model in a future release
     """
     
     APPLICATION_STATUS = [
@@ -2261,26 +2128,92 @@ class SecureVendorApplication(SecureSessionMixin, models.Model):
             return f"Secure Vendor Application {self.application_id} - {self.company_name or self.user.email}"
         else:
             return f"Secure Vendor Application {self.application_id} - Anonymous User"
-    
-    def save(self, *args, **kwargs):
-        # Auto-generate application ID if not provided
-        if not self.application_id:
-            from django.utils import timezone
-            timestamp = timezone.now().strftime('%Y%m%d')
-            last_app = SecureVendorApplication.objects.filter(
-                application_id__startswith=f'SVA{timestamp}'
-            ).order_by('-id').first()
-            
-            if last_app and len(last_app.application_id) >= 13:  # SVA + YYYYMMDD + 3 digits = 11 chars minimum
-                try:
-                    # Extract the sequence number from properly formatted IDs
-                    last_number = int(last_app.application_id[-3:])
-                    self.application_id = f"SVA{timestamp}{last_number + 1:03d}"
-                except (ValueError, IndexError):
-                    # If parsing fails, start from 001
-                    self.application_id = f"SVA{timestamp}001"
-            else:
-                self.application_id = f"SVA{timestamp}001"
+
+    def _generate_application_id(self):
+        from django.db import IntegrityError, transaction
+        from django.utils import timezone
+
+        timestamp = timezone.now().strftime('%Y%m%d')
+        prefix = f'SVA{timestamp}'
+
+        for _ in range(10):
+            try:
+                with transaction.atomic():
+                    last_app = (
+                        SecureVendorApplication.objects.select_for_update()
+                        .filter(application_id__startswith=prefix)
+                        .order_by('-application_id')
+                        .first()
+                    )
+                    if last_app:
+                        try:
+                            last_sequence = int((last_app.application_id or '')[-4:])
+                            candidate = f'{prefix}{last_sequence + 1:04d}'
+                        except (ValueError, IndexError, TypeError):
+                            candidate = f'{prefix}0001'
+                    else:
+                        candidate = f'{prefix}0001'
+
+                    if SecureVendorApplication.objects.filter(application_id=candidate).exists():
+                        continue
+
+                    self.application_id = candidate
+                    return
+            except IntegrityError:
+                self.application_id = None
+                continue
+
+        import uuid
+        self.application_id = f'{prefix}-{uuid.uuid4().hex[:6].upper()}'
+
+    def _canonical_vendor_application_defaults(self):
+        return {
+            'user': self.user,
+            'status': self.status,
+            'current_step': self.current_step,
+            'company_name': self.company_name,
+            'business_type': self.business_type,
+            'commercial_registration_number': self.commercial_registration_number,
+            'cr_document': self.cr_document,
+            'legal_identifier': self.legal_identifier,
+            'business_license': self.business_license,
+            'establishment_date': self.establishment_date,
+            'business_description': self.business_description,
+            'contact_person_name': self.contact_person_name,
+            'contact_person_title': self.contact_person_title,
+            'business_phone': self.business_phone,
+            'business_email': self.business_email,
+            'website': self.website,
+            'street_address': self.street_address,
+            'city': self.city,
+            'state_province': self.state_province,
+            'postal_code': self.postal_code,
+            'country': self.country,
+            'bank_name': self.bank_name,
+            'bank_branch': self.bank_branch,
+            'account_holder_name': self.account_holder_name,
+            'account_number': self.account_number,
+            'iban': self.iban,
+            'swift_code': self.swift_code,
+            'bank_statement': self.bank_statement,
+            'expected_monthly_volume': self.expected_monthly_volume,
+            'product_categories': self.product_categories,
+            'years_in_business': self.years_in_business,
+            'references': self.references,
+            'reviewed_by': self.reviewed_by,
+            'review_notes': self.review_notes,
+            'rejection_reason': self.rejection_reason,
+            'submitted_at': self.submitted_at,
+            'reviewed_at': self.reviewed_at,
+            'approved_at': self.approved_at,
+        }
+
+    def sync_to_vendor_application(self):
+        """Mirror this record into the canonical runtime registration model."""
+        VendorApplication.objects.update_or_create(
+            application_id=self.application_id,
+            defaults=self._canonical_vendor_application_defaults(),
+        )
         
     def clean(self):
         """Override clean to provide user context for file validation"""
@@ -2296,26 +2229,11 @@ class SecureVendorApplication(SecureSessionMixin, models.Model):
                 raise ValidationError({'cr_document': e.message})
     
     def save(self, *args, **kwargs):
-        """Override save to handle secure file validation and hashing"""
-        # Generate application ID if not set
+        """Persist secure data and mirror it into the canonical vendor application."""
+        from django.db import transaction
+
         if not self.application_id:
-            from django.utils import timezone
-            timestamp = timezone.now().strftime('%Y%m%d')
-            last_app = SecureVendorApplication.objects.filter(
-                application_id__startswith=f'SVA{timestamp}'
-            ).order_by('-id').first()
-            
-            if last_app:
-                # Extract the sequence number and increment
-                try:
-                    last_sequence = int(last_app.application_id[-4:])
-                    sequence = f'{last_sequence + 1:04d}'
-                except (ValueError, IndexError):
-                    sequence = '0001'
-            else:
-                sequence = '0001'
-            
-            self.application_id = f'SVA{timestamp}{sequence}'
+            self._generate_application_id()
         
         # Store file hashes when saving
         if self.cr_document and hasattr(self.cr_document, 'content_hash'):
@@ -2326,8 +2244,10 @@ class SecureVendorApplication(SecureSessionMixin, models.Model):
         
         if self.bank_statement and hasattr(self.bank_statement, 'content_hash'):
             self.bank_statement_hash = self.bank_statement.content_hash
-        
-        super().save(*args, **kwargs)
+
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            self.sync_to_vendor_application()
 
     def validate_ip_address(self, ip_address):
         if not self.ip_address or not ip_address:
@@ -2409,110 +2329,3 @@ class SecureVendorApplication(SecureSessionMixin, models.Model):
             )
         
         return session_data
-
-
-class VendorAuditLog(models.Model):
-    """Audit log for vendor-related security events"""
-    
-    ACTION_TYPES = [
-        ('login_success', 'Login Success'),
-        ('login_failed', 'Login Failed'),
-        ('bank_details_updated', 'Bank Details Updated'),
-        ('bank_details_accessed', 'Bank Details Accessed'),
-        ('file_uploaded', 'File Uploaded'),
-        ('security_suspicious_activity', 'Suspicious Activity'),
-        ('security_rate_limit_exceeded', 'Rate Limit Exceeded'),
-        ('security_invalid_file_upload', 'Invalid File Upload'),
-        ('security_password_changed', 'Password Changed'),
-        ('security_2fa_enabled', '2FA Enabled'),
-        ('security_2fa_disabled', '2FA Disabled'),
-        ('security_2fa_verification_failed', '2FA Verification Failed'),
-    ]
-    
-    SEVERITY_LEVELS = [
-        ('low', 'Low'),
-        ('medium', 'Medium'),
-        ('high', 'High'),
-        ('critical', 'Critical'),
-    ]
-    
-    action_type = models.CharField(max_length=50, choices=ACTION_TYPES)
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='vendor_audit_logs'
-    )
-    vendor = models.ForeignKey(
-        BusinessPartner,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='audit_logs',
-        limit_choices_to={'type': 'vendor'}
-    )
-    details = models.JSONField(
-        default=dict,
-        blank=True,
-        help_text="Additional details about the action"
-    )
-    severity = models.CharField(
-        max_length=10,
-        choices=SEVERITY_LEVELS,
-        default='medium'
-    )
-    ip_address = models.GenericIPAddressField(
-        null=True,
-        blank=True,
-        help_text="IP address of the user who performed the action"
-    )
-    user_agent = models.TextField(
-        blank=True,
-        null=True,
-        help_text="User agent string from the request"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    
-    class Meta:
-        verbose_name = 'Vendor Audit Log'
-        verbose_name_plural = 'Vendor Audit Logs'
-        ordering = ['-created_at']
-        indexes = [
-            models.Index(fields=['vendor', '-created_at']),
-            models.Index(fields=['user', '-created_at']),
-            models.Index(fields=['action_type', '-created_at']),
-            models.Index(fields=['severity', '-created_at']),
-            models.Index(fields=['ip_address', '-created_at']),
-        ]
-    
-    def __str__(self):
-        return f"{self.get_action_type_display()} - {self.vendor.name if self.vendor else 'No Vendor'} - {self.created_at}"
-
-
-class PasswordHistory(models.Model):
-    """Store password history to prevent password reuse"""
-    
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name='password_history'
-    )
-    password_hash = models.CharField(
-        max_length=128,
-        help_text="Hashed password for comparison"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    
-    class Meta:
-        verbose_name = 'Password History'
-        verbose_name_plural = 'Password Histories'
-        ordering = ['-created_at']
-        indexes = [
-            models.Index(fields=['user', 'created_at'], name='bp_pwd_hist_user_created_idx'),
-        ]
-    
-    def __str__(self):
-        return f"Password history for {self.user.email} - {self.created_at}"
-
-

@@ -7,65 +7,11 @@ from django.utils import timezone
 from decimal import Decimal
 import uuid
 
+from .models_catalog import Brand, Category
+from .models_locations import City, CityArea, Country, ShippingRate
+from .models_support import BulkUploadLog, IntegrationSource, PartFieldConfiguration, Review
+
 User = get_user_model()
-
-
-class Category(models.Model):
-    """Model for automotive parts categories."""
-    
-    name = models.CharField(max_length=100, unique=True)
-    slug = models.SlugField(max_length=120, unique=True, blank=True)
-    description = models.TextField(blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    is_active = models.BooleanField(default=True)
-    
-    class Meta:
-        verbose_name = "Category"
-        verbose_name_plural = "Categories"
-        ordering = ['name']
-        indexes = [
-            models.Index(fields=['slug'], name='parts_category_slug_idx'),
-            models.Index(fields=['name'], name='parts_category_name_idx'),
-            models.Index(fields=['created_at'], name='parts_category_created_idx'),
-        ]
-    
-    def __str__(self):
-        return self.name
-    
-    def save(self, *args, **kwargs):
-        if not self.slug:
-            self.slug = slugify(self.name)
-        super().save(*args, **kwargs)
-    
-    def get_absolute_url(self):
-        return reverse('parts:parts_by_category', kwargs={'category': self.slug})
-
-
-class Brand(models.Model):
-    """Model for automotive parts brands."""
-    
-    name = models.CharField(max_length=100, unique=True)
-    logo = models.ImageField(upload_to='parts/brands/', blank=True, null=True)
-    description = models.TextField(blank=True, null=True)
-    website = models.URLField(blank=True, null=True)
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    
-    class Meta:
-        verbose_name = "Brand"
-        verbose_name_plural = "Brands"
-        ordering = ['name']
-        indexes = [
-            models.Index(fields=['name'], name='parts_brand_name_idx'),
-            models.Index(fields=['is_active'], name='parts_brand_is_active_idx'),
-            models.Index(fields=['is_active', 'name'], name='parts_brand_active_name_idx'),
-            models.Index(fields=['created_at'], name='parts_brand_created_idx'),
-        ]
-    
-    def __str__(self):
-        return self.name
 
 
 class Part(models.Model):
@@ -1200,27 +1146,6 @@ class Part(models.Model):
         ]
         return user_fields + vendor_admin_only
 
-
-class PartFieldConfiguration(models.Model):
-    """
-    Configuration for dynamic field requirements and visibility in the Part form.
-    """
-    field_name = models.CharField(max_length=100, unique=True)
-    label = models.CharField(max_length=100)
-    is_required = models.BooleanField(default=False)
-    is_visible = models.BooleanField(default=True)
-    group_name = models.CharField(max_length=50, default='General')
-    is_locked = models.BooleanField(default=False)  # For core fields that shouldn't be made optional
-
-    class Meta:
-        ordering = ['group_name', 'field_name']
-        verbose_name = "Part Field Configuration"
-        verbose_name_plural = "Part Field Configurations"
-
-    def __str__(self):
-        return f"{self.label} ({self.field_name})"
-
-
 class Inventory(models.Model):
     """Model for tracking part inventory levels."""
     
@@ -1405,18 +1330,32 @@ class Order(models.Model):
         return f"Order {self.order_number} - {customer_name}"
     
     def save(self, *args, **kwargs):
-        if not self.order_number:
+        from django.db import IntegrityError, transaction
+
+        if self.order_number:
+            super().save(*args, **kwargs)
+            return
+
+        for _ in range(10):
             self.order_number = self.generate_order_number()
-        super().save(*args, **kwargs)
+            try:
+                with transaction.atomic():
+                    super().save(*args, **kwargs)
+                return
+            except IntegrityError:
+                collision_number = self.order_number
+                self.order_number = None
+                if Order.objects.filter(order_number=collision_number).exists():
+                    continue
+                raise
+
+        raise IntegrityError("Unable to generate a unique order number after multiple attempts.")
     
     def generate_order_number(self):
-        """Generate a unique order number."""
-        import random
-        import string
-        while True:
-            order_number = 'ORD' + ''.join(random.choices(string.digits, k=7))
-            if not Order.objects.filter(order_number=order_number).exists():
-                return order_number
+        """Generate an order-number candidate. Uniqueness is enforced at save time."""
+        import secrets
+
+        return f"ORD{secrets.randbelow(10_000_000):07d}"
     
     @property
     def is_guest_order(self):
@@ -2022,137 +1961,6 @@ class OrderItem(models.Model):
         
         return display_currency.format_price(display_price)
 
-
-class Review(models.Model):
-    """Model for part reviews and ratings."""
-    
-    part = models.ForeignKey(
-        Part, 
-        on_delete=models.CASCADE,
-        related_name='reviews'
-    )
-    user = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE,
-        related_name='part_reviews'
-    )
-    rating = models.PositiveIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
-    comment = models.TextField(blank=True, null=True)
-    is_verified_purchase = models.BooleanField(default=False)
-    is_approved = models.BooleanField(default=True)
-    
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    
-    class Meta:
-        verbose_name = "Review"
-        verbose_name_plural = "Reviews"
-        unique_together = ['part', 'user']
-        ordering = ['-created_at']
-    
-    def __str__(self):
-        return f"{self.part.name} - {self.rating}/5 by {self.user.email}"
-
-
-class BulkUploadLog(models.Model):
-    """Model for tracking bulk upload operations."""
-    
-    STATUS_CHOICES = [
-        ('queued', 'Queued'),
-        ('processing', 'Processing'),
-        ('completed', 'Completed'),
-        ('failed', 'Failed'),
-        ('partial', 'Partially Completed'),
-    ]
-    
-    PROCESSING_MODE_CHOICES = [
-        ('sync', 'Synchronous'),
-        ('async_celery', 'Async (Celery)'),
-        ('async_db', 'Async (Database Queue)'),
-    ]
-    
-    user = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE,
-        related_name='upload_logs'
-    )
-    file_name = models.CharField(max_length=255)
-    file_size = models.PositiveIntegerField(help_text="File size in bytes")
-    
-    # Upload Statistics
-    total_records = models.PositiveIntegerField(default=0)
-    successful_records = models.PositiveIntegerField(default=0)
-    failed_records = models.PositiveIntegerField(default=0)
-    
-    # Status and Logs
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='queued')
-    processing_mode = models.CharField(max_length=20, choices=PROCESSING_MODE_CHOICES, default='async_celery')
-    error_log = models.TextField(blank=True, null=True)
-    success_message = models.TextField(blank=True, null=True)
-    
-    uploaded_at = models.DateTimeField(auto_now_add=True)
-    completed_at = models.DateTimeField(blank=True, null=True)
-    
-    class Meta:
-        verbose_name = "Bulk Upload Log"
-        verbose_name_plural = "Bulk Upload Logs"
-        ordering = ['-uploaded_at']
-    
-    def __str__(self):
-        return f"{self.file_name} - {self.status} ({self.uploaded_at})"
-    
-    @property
-    def success_rate(self):
-        if self.total_records > 0:
-            return (self.successful_records / self.total_records) * 100
-        return 0
-
-
-class IntegrationSource(models.Model):
-    """Model for external API integrations."""
-    
-    dealer = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE,
-        related_name='integrations'
-    )
-    name = models.CharField(max_length=100)
-    api_url = models.URLField()
-    api_key = models.CharField(max_length=255)
-    
-    # Configuration
-    is_active = models.BooleanField(default=True)
-    sync_frequency = models.PositiveIntegerField(
-        default=60,
-        help_text="Sync frequency in minutes"
-    )
-    last_sync = models.DateTimeField(blank=True, null=True)
-    
-    # Authentication
-    auth_type = models.CharField(
-        max_length=20,
-        choices=[
-            ('api_key', 'API Key'),
-            ('oauth', 'OAuth'),
-            ('basic', 'Basic Auth'),
-        ],
-        default='api_key'
-    )
-    
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    
-    class Meta:
-        verbose_name = "Integration Source"
-        verbose_name_plural = "Integration Sources"
-        unique_together = ['dealer', 'name']
-    
-    def __str__(self):
-        return f"{self.name} - {self.dealer.email}"
-
-
 class OrderStatusHistory(models.Model):
     """Model for tracking order status changes and audit logging."""
     
@@ -2623,123 +2431,6 @@ class DiscountCode(models.Model):
             discount = min(discount, self.maximum_discount_amount)
         
         return discount
-
-
-class Country(models.Model):
-    """Model for countries."""
-    
-    code = models.CharField(max_length=2, unique=True, primary_key=True)
-    name = models.CharField(max_length=100)
-    name_ar = models.CharField(max_length=100, blank=True, null=True)
-    is_active = models.BooleanField(default=True)
-    
-    class Meta:
-        verbose_name = "Country"
-        verbose_name_plural = "Countries"
-        ordering = ['name']
-    
-    def __str__(self):
-        return self.name
-
-
-class City(models.Model):
-    """Model for cities across all countries."""
-    
-    country = models.ForeignKey(
-        Country,
-        on_delete=models.CASCADE,
-        related_name='cities'
-    )
-    name = models.CharField(max_length=100)
-    name_ar = models.CharField(max_length=100, blank=True, null=True)
-    region = models.CharField(max_length=100, blank=True, null=True)
-    region_ar = models.CharField(max_length=100, blank=True, null=True)
-    is_active = models.BooleanField(default=True)
-    
-    class Meta:
-        verbose_name = "City"
-        verbose_name_plural = "Cities"
-        unique_together = ['country', 'name']
-        ordering = ['name']
-    
-    def __str__(self):
-        return f"{self.name}, {self.country.name}"
-
-
-class CityArea(models.Model):
-    """Model for city areas/districts."""
-    
-    city = models.ForeignKey(
-        City,
-        on_delete=models.CASCADE,
-        related_name='areas'
-    )
-    name = models.CharField(max_length=100)
-    name_ar = models.CharField(max_length=100, blank=True, null=True)
-    is_active = models.BooleanField(default=True)
-    
-    class Meta:
-        verbose_name = "City Area"
-        verbose_name_plural = "City Areas"
-        unique_together = ['city', 'name']
-        ordering = ['name']
-    
-    def __str__(self):
-        return f"{self.name}, {self.city.name}"
-
-
-class ShippingRate(models.Model):
-    """Model for shipping rates based on location."""
-    
-    city = models.ForeignKey(
-        City,
-        on_delete=models.CASCADE,
-        related_name='shipping_rates'
-    )
-    base_rate = models.DecimalField(
-        max_digits=8, 
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal('0.00'))]
-    )
-    per_kg_rate = models.DecimalField(
-        max_digits=8, 
-        decimal_places=2, 
-        default=Decimal('0.00')
-    )
-    free_shipping_threshold = models.DecimalField(
-        max_digits=10, 
-        decimal_places=2, 
-        blank=True, 
-        null=True
-    )
-    estimated_delivery_days = models.PositiveIntegerField(default=3)
-    is_active = models.BooleanField(default=True)
-    
-    class Meta:
-        verbose_name = "Shipping Rate"
-        verbose_name_plural = "Shipping Rates"
-        unique_together = ['city']
-    
-    def __str__(self):
-        # Local import to avoid circular dependency
-        try:
-            from business_partners.utils import get_currency_for_country
-            currency = get_currency_for_country(self.city.country.name)
-        except ImportError:
-            currency = "SAR" # Fallback
-        return f"{self.city.name} - {self.base_rate} {currency}"
-    
-    def calculate_shipping_cost(self, order_amount, total_weight=None):
-        """Calculate shipping cost for given order."""
-        if self.free_shipping_threshold and order_amount >= self.free_shipping_threshold:
-            return Decimal('0.00')
-        
-        cost = self.base_rate
-        if total_weight and self.per_kg_rate:
-            cost += total_weight * self.per_kg_rate
-        
-        return cost
-
 
 class OrderShipping(models.Model):
     """Model for order shipping information."""

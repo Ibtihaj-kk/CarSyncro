@@ -1,8 +1,7 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView, DetailView, FormView
-from django.db.models import Count, Sum, F, Q, OuterRef, Subquery, CharField
-from django.db.models.functions import Coalesce
+from django.db.models import Count, Q
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
@@ -13,8 +12,19 @@ from django.db import transaction
 from decimal import Decimal
 from parts.models import Order, OrderItem
 from listings.models import VehicleListing
+from .analytics import (
+    get_order_item_material_tax_rate,
+    get_order_item_total_usd,
+    sum_order_items_total_usd,
+)
 from .models import BusinessPartner, BusinessPartnerRole
-from .utils import get_vendor_profile
+from .partner_services import provision_customer_partner
+from .selectors import (
+    annotate_customer_bp_numbers,
+    get_vendor_profile_for_runtime_user,
+    runtime_user_can_access_customer,
+    vendor_customer_queryset_for_runtime_user,
+)
 from .forms import VendorCustomerCreateForm
 
 User = get_user_model()
@@ -25,37 +35,11 @@ class VendorCustomerListView(LoginRequiredMixin, ListView):
     paginate_by = 20
 
     def _get_base_customer_queryset(self, user, vendor_partner):
-        """Helper to get the base queryset of customers for this vendor/employee."""
-        # Base filter: either they have orders from this vendor OR were created by this vendor
-        base_filter = Q(orders__items__part__vendor=vendor_partner) | Q(business_partners__created_by=user)
-        
-        # Exclude users who are vendors
-        qs = User.objects.filter(base_filter).exclude(business_partners__roles__role_type='vendor')
-        
-        # Apply location filter for vendor employees
-        from vendor_employees.models import VendorEmployee
-        vendor_employee = VendorEmployee.objects.filter(user=user, is_active=True).first()
-        
-        if vendor_employee:
-            employee_locations = list(vendor_employee.locations.filter(is_active=True).values_list('name', flat=True))
-            if employee_locations:
-                # Keep customers created by the employee OR customers with orders in their locations
-                location_filter = (
-                    Q(business_partners__created_by=user) |
-                    Q(orders__items__part__plant__in=employee_locations) | 
-                    Q(orders__items__part__storage_location__in=employee_locations) | 
-                    Q(orders__items__part__warehouse_number__in=employee_locations)
-                )
-                qs = qs.filter(location_filter)
-            else:
-                # Employee with no locations can only see customers they created themselves
-                qs = qs.filter(business_partners__created_by=user)
-        
-        return qs.distinct()
+        return vendor_customer_queryset_for_runtime_user(user, vendor_partner)
 
     def get_queryset(self):
         user = self.request.user
-        vendor_profile = get_vendor_profile(user)
+        vendor_profile = get_vendor_profile_for_runtime_user(user)
         if not vendor_profile:
             return User.objects.none()
 
@@ -72,24 +56,11 @@ class VendorCustomerListView(LoginRequiredMixin, ListView):
             )
 
         # Annotate with stats specific to this vendor
-        customer_bp_number_subquery = BusinessPartner.objects.filter(
-            user=OuterRef('pk'),
-            roles__role_type='customer',
-        ).order_by('-created_at').values('bp_number')[:1]
-        any_bp_number_subquery = BusinessPartner.objects.filter(
-            user=OuterRef('pk'),
-        ).order_by('-created_at').values('bp_number')[:1]
-
-        qs = qs.annotate(
+        qs = annotate_customer_bp_numbers(qs).annotate(
             vendor_orders_count=Count(
                 'orders',
                 filter=Q(orders__items__part__vendor=vendor_partner),
                 distinct=True
-            ),
-            customer_bp_number=Coalesce(
-                Subquery(customer_bp_number_subquery),
-                Subquery(any_bp_number_subquery),
-                output_field=CharField(),
             ),
         )
         
@@ -99,7 +70,7 @@ class VendorCustomerListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        vendor_profile = get_vendor_profile(user)
+        vendor_profile = get_vendor_profile_for_runtime_user(user)
         if vendor_profile:
             context['vendor_profile'] = vendor_profile
             vendor_partner = vendor_profile.business_partner
@@ -120,47 +91,6 @@ class VendorCustomerListView(LoginRequiredMixin, ListView):
             ).count()
             
             # Avg Spend
-            try:
-                from core.models import ExchangeRate
-                from decimal import Decimal as D
-            except Exception:
-                ExchangeRate = None
-                D = Decimal
-
-            def _tax_rate(order_item):
-                tax_classification = getattr(order_item.part, 'tax_classification_material', None)
-                if tax_classification == 'VAT_5':
-                    return Decimal('0.05')
-                if tax_classification in ('ZERO', 'EXEMPT'):
-                    return Decimal('0.00')
-                return Decimal('0.15')
-
-            currency_rates_to_usd = {}
-
-            def _unit_price_usd(order_item):
-                original_currency_code = (getattr(order_item, 'original_currency_code', None) or getattr(order_item.part, 'original_currency', None) or 'USD').upper()
-                if getattr(order_item, 'vendor_currency_amount', None):
-                    vendor_amount = order_item.vendor_currency_amount
-                    if getattr(order_item, 'locked_exchange_rate', None):
-                        if original_currency_code == 'USD':
-                            return vendor_amount
-                        return vendor_amount * order_item.locked_exchange_rate
-                    if original_currency_code == 'USD':
-                        return vendor_amount
-                    if ExchangeRate:
-                        if original_currency_code not in currency_rates_to_usd:
-                            currency_rates_to_usd[original_currency_code] = D(str(ExchangeRate.get_current_rate(original_currency_code, 'USD')))
-                        return vendor_amount * currency_rates_to_usd[original_currency_code]
-                    return order_item.price
-
-                if original_currency_code == 'USD':
-                    return order_item.part.standard_price
-                if ExchangeRate:
-                    if original_currency_code not in currency_rates_to_usd:
-                        currency_rates_to_usd[original_currency_code] = D(str(ExchangeRate.get_current_rate(original_currency_code, 'USD')))
-                    return order_item.part.standard_price * currency_rates_to_usd[original_currency_code]
-                return order_item.price
-
             total_revenue = Decimal('0.00')
             all_items = (
                 OrderItem.objects.filter(
@@ -170,11 +100,10 @@ class VendorCustomerListView(LoginRequiredMixin, ListView):
                 .select_related('part', 'order')
             )
             for item in all_items:
-                line_subtotal = (_unit_price_usd(item) or Decimal('0.00')) * item.quantity
-                item_tax = getattr(item, 'tax_amount', None)
-                if item_tax is None:
-                    item_tax = line_subtotal * _tax_rate(item)
-                total_revenue += line_subtotal + item_tax
+                total_revenue += get_order_item_total_usd(
+                    item,
+                    tax_rate_resolver=get_order_item_material_tax_rate,
+                )
             
             # For average spend, we only count customers who have actually placed orders
             spending_customers_count = User.objects.filter(
@@ -200,11 +129,10 @@ class VendorCustomerListView(LoginRequiredMixin, ListView):
 
             totals_by_customer = {cid: Decimal('0.00') for cid in customer_ids}
             for item in page_items:
-                line_subtotal = (_unit_price_usd(item) or Decimal('0.00')) * item.quantity
-                item_tax = getattr(item, 'tax_amount', None)
-                if item_tax is None:
-                    item_tax = line_subtotal * _tax_rate(item)
-                totals_by_customer[item.order.customer_id] += line_subtotal + item_tax
+                totals_by_customer[item.order.customer_id] += get_order_item_total_usd(
+                    item,
+                    tax_rate_resolver=get_order_item_material_tax_rate,
+                )
 
             for customer in customers_list:
                 customer.vendor_total_spent = totals_by_customer.get(customer.id, Decimal('0.00'))
@@ -241,79 +169,25 @@ class VendorCustomerDetailView(LoginRequiredMixin, DetailView):
         
         # Verify this customer belongs to the vendor
         user = self.request.user
-        vendor_profile = get_vendor_profile(user)
+        vendor_profile = get_vendor_profile_for_runtime_user(user)
         if not vendor_profile:
             raise PermissionDenied
             
         vendor_partner = vendor_profile.business_partner
-        
-        # Check if customer has orders with this vendor
-        order_filters = Q(customer=customer, items__part__vendor=vendor_partner)
-        
-        # Location-based filtering for vendor employees
-        from vendor_employees.utils import apply_location_filter
-        order_qs = Order.objects.filter(order_filters)
-        order_qs = apply_location_filter(user, order_qs, part_field_prefix='items__part')
-        
-        has_orders = order_qs.exists()
-        
-        # Check if customer was created by this user (e.g. manually added)
-        is_created_by_user = customer.business_partners.filter(created_by=user).exists()
-        
-        if not has_orders and not is_created_by_user:
+
+        if not runtime_user_can_access_customer(user, customer, vendor_partner):
             raise PermissionDenied
             
         return customer
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        vendor_profile = get_vendor_profile(self.request.user)
+        vendor_profile = get_vendor_profile_for_runtime_user(self.request.user)
         customer = self.object
         
         if vendor_profile:
             vendor_partner = vendor_profile.business_partner
 
-            try:
-                from core.models import ExchangeRate
-                from decimal import Decimal as D
-            except Exception:
-                ExchangeRate = None
-                D = Decimal
-
-            currency_rates_to_usd = {}
-
-            def _tax_rate(order_item):
-                tax_classification = getattr(order_item.part, 'tax_classification_material', None)
-                if tax_classification == 'VAT_5':
-                    return Decimal('0.05')
-                if tax_classification in ('ZERO', 'EXEMPT'):
-                    return Decimal('0.00')
-                return Decimal('0.15')
-
-            def _unit_price_usd(order_item):
-                original_currency_code = (getattr(order_item, 'original_currency_code', None) or getattr(order_item.part, 'original_currency', None) or 'USD').upper()
-                if getattr(order_item, 'vendor_currency_amount', None):
-                    vendor_amount = order_item.vendor_currency_amount
-                    if getattr(order_item, 'locked_exchange_rate', None):
-                        if original_currency_code == 'USD':
-                            return vendor_amount
-                        return vendor_amount * order_item.locked_exchange_rate
-                    if original_currency_code == 'USD':
-                        return vendor_amount
-                    if ExchangeRate:
-                        if original_currency_code not in currency_rates_to_usd:
-                            currency_rates_to_usd[original_currency_code] = D(str(ExchangeRate.get_current_rate(original_currency_code, 'USD')))
-                        return vendor_amount * currency_rates_to_usd[original_currency_code]
-                    return order_item.price
-
-                if original_currency_code == 'USD':
-                    return order_item.part.standard_price
-                if ExchangeRate:
-                    if original_currency_code not in currency_rates_to_usd:
-                        currency_rates_to_usd[original_currency_code] = D(str(ExchangeRate.get_current_rate(original_currency_code, 'USD')))
-                    return order_item.part.standard_price * currency_rates_to_usd[original_currency_code]
-                return order_item.price
-            
             # Get orders for this customer from this vendor
             from vendor_employees.utils import apply_location_filter
             item_qs = OrderItem.objects.filter(part__vendor=vendor_partner).select_related('part')
@@ -341,14 +215,11 @@ class VendorCustomerDetailView(LoginRequiredMixin, DetailView):
             orders_list = list(orders)
             total_spent = Decimal('0.00')
             for order in orders_list:
-                order_total = Decimal('0.00')
                 items = getattr(order, 'vendor_items', []) or []
-                for item in items:
-                    line_subtotal = (_unit_price_usd(item) or Decimal('0.00')) * item.quantity
-                    item_tax = getattr(item, 'tax_amount', None)
-                    if item_tax is None:
-                        item_tax = line_subtotal * _tax_rate(item)
-                    order_total += line_subtotal + item_tax
+                order_total = sum_order_items_total_usd(
+                    items,
+                    tax_rate_resolver=get_order_item_material_tax_rate,
+                )
                 order.calculated_vendor_total = order_total
                 order.vendor_items_count = len(items)
                 if order.status in ['delivered', 'shipped', 'processing']:
@@ -386,18 +257,12 @@ class VendorCustomerVehicleDetailView(LoginRequiredMixin, DetailView):
         customer = get_object_or_404(User, pk=customer_id)
 
         user = self.request.user
-        vendor_profile = get_vendor_profile(user)
+        vendor_profile = get_vendor_profile_for_runtime_user(user)
         if not vendor_profile:
             raise PermissionDenied
 
         vendor_partner = vendor_profile.business_partner
-        order_filters = Q(customer=customer, items__part__vendor=vendor_partner)
-        from vendor_employees.utils import apply_location_filter
-        order_qs = Order.objects.filter(order_filters)
-        order_qs = apply_location_filter(user, order_qs, part_field_prefix='items__part')
-        has_orders = order_qs.exists()
-        is_created_by_user = customer.business_partners.filter(created_by=user).exists()
-        if not has_orders and not is_created_by_user:
+        if not runtime_user_can_access_customer(user, customer, vendor_partner):
             raise PermissionDenied
 
         vehicle = get_object_or_404(VehicleListing, slug=slug, user=customer)
@@ -407,7 +272,7 @@ class VendorCustomerVehicleDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['customer'] = getattr(self, 'customer', None)
-        vendor_profile = get_vendor_profile(self.request.user)
+        vendor_profile = get_vendor_profile_for_runtime_user(self.request.user)
         if vendor_profile:
             context['vendor_profile'] = vendor_profile
         return context
@@ -422,13 +287,13 @@ class VendorCustomerCreateView(LoginRequiredMixin, FormView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        vendor_profile = get_vendor_profile(self.request.user)
+        vendor_profile = get_vendor_profile_for_runtime_user(self.request.user)
         if vendor_profile:
             context['vendor_profile'] = vendor_profile
         return context
 
     def form_valid(self, form):
-        vendor_profile = get_vendor_profile(self.request.user)
+        vendor_profile = get_vendor_profile_for_runtime_user(self.request.user)
         if not vendor_profile:
             messages.error(self.request, "Only vendors can create customers.")
             return redirect('business_partners:vendor_customers_list')
@@ -470,15 +335,20 @@ class VendorCustomerCreateView(LoginRequiredMixin, FormView):
                 
                 # Create BusinessPartner record
                 bp_name = f"{first_name} {last_name}"
-                
-                business_partner = BusinessPartner.objects.create(
-                    bp_number=partner_bp_number,
-                    name=bp_name,
-                    type='individual',
-                    status='active',
+
+                business_partner, _ = provision_customer_partner(
                     user=user,
-                    created_by=self.request.user
+                    name=bp_name,
+                    created_by=self.request.user,
+                    partner_type='individual',
+                    status='active',
+                    email=email,
+                    phone=phone_number,
+                    customer_profile_defaults={},
                 )
+                if business_partner.bp_number != partner_bp_number:
+                    business_partner.bp_number = partner_bp_number
+                    business_partner.save(update_fields=['bp_number'])
 
                 # Create UserProfile to match registration process
                 from users.models import UserProfile
@@ -487,35 +357,6 @@ class VendorCustomerCreateView(LoginRequiredMixin, FormView):
                     defaults={
                         'preferred_currency': 'AED' # Default or based on vendor?
                     }
-                )
-                
-                # Add Customer Role to BusinessPartner
-                BusinessPartnerRole.objects.get_or_create(
-                    business_partner=business_partner,
-                    role_type='customer'
-                )
-                
-                # Create Customer Profile
-                from .models import CustomerProfile, ContactInfo
-                CustomerProfile.objects.create(
-                    business_partner=business_partner
-                )
-                
-                # Add phone contact info if provided
-                if phone_number:
-                    ContactInfo.objects.create(
-                        business_partner=business_partner,
-                        contact_type='phone',
-                        value=phone_number,
-                        is_primary=True
-                    )
-                
-                # Add email contact info
-                ContactInfo.objects.create(
-                    business_partner=business_partner,
-                    contact_type='email',
-                    value=email,
-                    is_primary=True
                 )
                 
                 messages.success(self.request, f"Customer {bp_name} created successfully.")

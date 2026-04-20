@@ -98,4 +98,7 @@ def build_absolute_url(path: str, request=None) -> str:
         → 'https://carsyncro.com/api/users/verify-email/abc123/'
     """
     base = get_site_url(request=request)
+    # Handle legacy API compatibility for email verification
+    if '/api/users/verify-email/' in path:
+        path = path.replace('/api/users/verify-email/', '/api/verify-email/')
     return f"{base}/{path.lstrip('/')}"

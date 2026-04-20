@@ -10,7 +10,8 @@ from django.db.models import Q, Sum, Count
 from django.utils import timezone
 from datetime import timedelta
 
-from .models import VendorProfile, VendorApplication, BusinessPartner, BusinessPartnerRole, ContactInfo
+from .models import VendorProfile, VendorApplication, BusinessPartner
+from .partner_services import provision_vendor_partner
 from .document_models import VendorDocument, DocumentCategory
 from parts.models import Part, Order, OrderItem
 from vehicles.models import VehicleMake, VehicleModel
@@ -947,87 +948,24 @@ def vendor_registration_submit_htmx(request):
                     date_joined=current_time  # Set registration timestamp
                 )
                 
-                from django.db.models import Q
-
-                business_partner = (
-                    BusinessPartner.objects.filter(
-                        user__isnull=True
-                    ).filter(
-                        Q(legal_identifier=tax_id_no)
-                        | Q(contacts__contact_type='email', contacts__value__iexact=business_email)
-                    ).distinct().first()
-                )
-
-                if not business_partner:
-                    business_partner = BusinessPartner(
-                        name=business_name,
-                        type='company',
-                        status='pending',
-                        legal_identifier=tax_id_no,
-                        user=user,
-                        created_by=user
-                    )
-                else:
-                    business_partner.name = business_name
-                    business_partner.type = 'company'
-                    business_partner.status = business_partner.status or 'pending'
-                    business_partner.legal_identifier = tax_id_no
-                    business_partner.user = user
-                    if not business_partner.created_by:
-                        business_partner.created_by = user
-
-                business_partner.save()
-                
-                # Create vendor role
-                BusinessPartnerRole.objects.get_or_create(
-                    business_partner=business_partner,
-                    role_type='vendor'
-                )
-                
-                # Create ContactInfo
-                email_contact = ContactInfo.objects.filter(
-                    business_partner=business_partner,
-                    contact_type='email'
-                ).order_by('id').first()
-                if email_contact:
-                    email_contact.value = business_email
-                    email_contact.is_primary = True
-                    email_contact.save(update_fields=['value', 'is_primary'])
-                else:
-                    ContactInfo.objects.create(
-                        business_partner=business_partner,
-                        contact_type='email',
-                        value=business_email,
-                        is_primary=True
-                    )
-                
-                phone_contact = ContactInfo.objects.filter(
-                    business_partner=business_partner,
-                    contact_type='phone'
-                ).order_by('id').first()
-                if phone_contact:
-                    phone_contact.value = f"{phone_type}: {business_phone}"
-                    phone_contact.is_primary = True
-                    phone_contact.save(update_fields=['value', 'is_primary'])
-                else:
-                    ContactInfo.objects.create(
-                        business_partner=business_partner,
-                        contact_type='phone',
-                        value=f"{phone_type}: {business_phone}",
-                        is_primary=True
-                    )
-                
-                # Create vendor profile with enhanced details and timestamps
-                # Use the currency selected by the vendor during registration
-                vendor_profile, _ = VendorProfile.objects.update_or_create(
-                    business_partner=business_partner,
-                    defaults={
+                business_partner, vendor_profile = provision_vendor_partner(
+                    name=business_name,
+                    user=user,
+                    created_by=user,
+                    legal_identifier=tax_id_no,
+                    partner_type='company',
+                    status='pending',
+                    email=business_email,
+                    phone=f"{phone_type}: {business_phone}",
+                    vendor_profile_defaults={
                         'user': user,
                         'tax_id': tax_id_no,
                         'is_approved': False,
                         'registration_date': current_time.date(),
                         'preferred_currency': selected_currency,
-                    }
+                    },
+                    reuse_unassigned=True,
+                    preserve_existing_status=True,
                 )
                 
                 # Ensure default roles are created for the new vendor (including Logistics)

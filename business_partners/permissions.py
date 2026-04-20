@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from rest_framework import permissions
 from django.db.models import Q
 from .models import BusinessPartner, VendorProfile
+from .selectors import get_vendor_profile_for_runtime_user
 from .utils import get_business_partner_for_user
 from vendor_employees.utils import get_vendor_context
 
@@ -322,23 +323,7 @@ def get_vendor_profile(user):
     Returns None if user doesn't have vendor access.
     Handles both vendor masters and vendor employees.
     """
-    if not user or not user.is_authenticated:
-        return None
-    
-    # Try getting vendor context (this handles both master and employee)
-    vendor = get_vendor_context(user)
-    if vendor:
-        try:
-            # Check if we can access the profile
-            return vendor.vendor_profile
-        except (VendorProfile.DoesNotExist, AttributeError):
-            # Try reverse relation if direct access fails
-            try:
-                return VendorProfile.objects.get(business_partner=vendor)
-            except VendorProfile.DoesNotExist:
-                return None
-            
-    return None
+    return get_vendor_profile_for_runtime_user(user)
 
 
 def user_has_vendor_access(user):

@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from business_partners.models import BusinessPartner
+from business_partners.models import BusinessPartner, BusinessPartnerRole, VendorProfile
 from users.models import User
 from .models import VendorEmployee, VendorPagePermission, VendorRole, VendorRolePermission, VendorLocation
 
@@ -15,6 +15,8 @@ class VendorEmployeeAccessTests(TestCase):
             status='active',
             user=self.vendor_user
         )
+        BusinessPartnerRole.objects.create(business_partner=self.vendor, role_type='vendor')
+        VendorProfile.objects.create(business_partner=self.vendor, user=self.vendor_user, preferred_currency='USD')
         self.vendor_user_b = User.objects.create_user(email='vendorb@example.com', password='password123')
         self.vendor_b = BusinessPartner.objects.create(
             bp_number='BP000002',
@@ -22,6 +24,8 @@ class VendorEmployeeAccessTests(TestCase):
             status='active',
             user=self.vendor_user_b
         )
+        BusinessPartnerRole.objects.create(business_partner=self.vendor_b, role_type='vendor')
+        VendorProfile.objects.create(business_partner=self.vendor_b, user=self.vendor_user_b, preferred_currency='USD')
         self.permission_employees = VendorPagePermission.objects.create(
             code='employees',
             name='Employees',
@@ -199,4 +203,3 @@ class VendorEmployeeAccessTests(TestCase):
         invited_user.refresh_from_db()
         self.assertEqual(invited_user.first_name, 'Invited')
         self.assertTrue(invited_user.check_password('newpassword123'))
-

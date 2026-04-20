@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
-from business_partners.models import BusinessPartner, BusinessPartnerRole, VendorProfile
+from business_partners.models import BusinessPartner
+from business_partners.partner_services import provision_vendor_partner
 from parts.models import Part, Brand, Category, Inventory
 from decimal import Decimal
 import random
@@ -78,28 +79,19 @@ class Command(BaseCommand):
         for i in range(vendors_count):
             vendor_name = f'Auto Parts Vendor {i+1}'
             
-            # Create business partner
-            business_partner = BusinessPartner.objects.create(
+            # Create business partner and related vendor records through the shared service
+            business_partner, _ = provision_vendor_partner(
                 name=vendor_name,
-                type='company',
-                status='active',
+                created_by=admin_user,
                 legal_identifier=f'TAX{1000+i}',
-                created_by=admin_user
-            )
-            
-            # Add vendor role
-            BusinessPartnerRole.objects.create(
-                business_partner=business_partner,
-                role_type='vendor'
-            )
-            
-            # Create vendor profile
-            VendorProfile.objects.create(
-                business_partner=business_partner,
-                payment_terms='net_30',
-                vendor_rating=Decimal('4.5'),
-                tax_id=f'TAX{1000+i}',
-                preferred_currency='USD'
+                partner_type='company',
+                status='active',
+                vendor_profile_defaults={
+                    'payment_terms': 'net_30',
+                    'vendor_rating': Decimal('4.5'),
+                    'tax_id': f'TAX{1000+i}',
+                    'preferred_currency': 'USD',
+                },
             )
             
             vendors.append(business_partner)

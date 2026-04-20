@@ -20,6 +20,7 @@ from .forms import (
 from .mixins import SellerPermissionRequiredMixin, BuyerPermissionRequiredMixin, VendorPermissionMixin
 from business_partners.utils import get_user_currency
 from business_partners.models import BusinessPartner, ContactInfo, Address
+from business_partners.partner_services import provision_vendor_partner
 from parts.models import Part, Inventory, InventoryTransaction, Category, Brand, Order
 from django.contrib.contenttypes.models import ContentType
 from finance.models import Transaction, Wallet
@@ -494,36 +495,23 @@ class VendorManualPurchaseCreateView(VendorPermissionMixin, CreateView):
                     
                     if not exists:
                         try:
-                            # Create new BusinessPartner (Manual Vendor)
-                            new_bp = BusinessPartner.objects.create(
+                            # Create new BusinessPartner (Manual Vendor) and related records through the service layer
+                            new_bp, _ = provision_vendor_partner(
                                 name=supplier_name,
-                                type='company',
+                                created_by=self.request.user,
+                                partner_type='company',
                                 status='active',
-                                created_by=self.request.user
-                            )
-                            # Add Vendor Role
-                            BusinessPartnerRole.objects.create(
-                                business_partner=new_bp,
-                                role_type='vendor'
-                            )
-                            
-                            # Add Contact Info
-                            if self.object.email_address:
-                                ContactInfo.objects.create(business_partner=new_bp, contact_type='email', value=self.object.email_address, is_primary=True)
-                            if self.object.phone_number:
-                                ContactInfo.objects.create(business_partner=new_bp, contact_type='phone', value=self.object.phone_number, is_primary=True)
-                            
-                            # Add Address
-                            if self.object.supplier_address:
-                                Address.objects.create(business_partner=new_bp, address_type='office', street=self.object.supplier_address, city='-', country='SA', is_primary=True)
-                                
-                            # Add Profile info
-                            VendorProfile.objects.create(
-                                business_partner=new_bp,
-                                contact_person_name=self.object.contact_person,
-                                tax_number=self.object.tax_registration_number,
-                                payment_terms=self.object.payment_terms or 'net_30',
-                                approval_state='APPROVED'
+                                email=self.object.email_address,
+                                phone=self.object.phone_number,
+                                street=self.object.supplier_address,
+                                city='-',
+                                country='SA',
+                                vendor_profile_defaults={
+                                    'contact_person_name': self.object.contact_person,
+                                    'tax_number': self.object.tax_registration_number,
+                                    'payment_terms': self.object.payment_terms or 'net_30',
+                                    'approval_state': 'APPROVED',
+                                },
                             )
                             
                             # --- EMAIL TRIGGER: Send Invite/Notification to New Manual Vendor ---
@@ -1153,4 +1141,3 @@ class VendorManualPurchaseUpdatePaymentView(VendorPermissionMixin, View):
             messages.success(request, f"Payment status updated to {new_status}.")
             
         return redirect('procurement:vendor_manual_purchase_detail', pk=pk)
-
